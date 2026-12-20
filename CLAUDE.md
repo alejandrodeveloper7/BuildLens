@@ -21,8 +21,9 @@ history per game. Keeps watching Editor.log from the tray.
 ## Checks and releases
 - Run `npm test` (Node 22, no install) before every commit. CI runs it too.
 - Parser changes: test against real logs. Trimmed real logs live in `tests/fixtures/` (see `docs/catalog.md`).
-- Release: bump the version (see below), merge to `main`, push tag `vX.Y.Z`. GitHub Actions builds on Windows
-  and publishes `BuildLens-X.Y.Z-portable-win64.zip`. Never hand-build release zips.
+- Release: bump the version (see below) and merge to `main`. GitHub Actions builds on Windows and, when tag
+  `vX.Y.Z` does not exist yet, creates it and publishes `BuildLens-X.Y.Z-portable-win64.zip` (D-015).
+  Never hand-build release zips.
 - Optional local compile check on Linux: `cargo check --target x86_64-pc-windows-gnu` in `src-tauri`
   (needs `gcc-mingw-w64-x86-64`, see M-003).
 

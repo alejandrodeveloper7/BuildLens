@@ -1,7 +1,8 @@
 # Builds BuildLens on Windows and publishes a portable zip.
-# - Pull requests and pushes to main: run tests + build, upload the zip as a workflow artifact.
-# - Tag vX.Y.Z: same, then create a GitHub Release with the zip.
-#   The tag must match "version" in src-tauri/tauri.conf.json.
+# - Pull requests: run tests + build, upload the zip as a workflow artifact.
+# - Push to main: same, and if tag v<version> (from src-tauri/tauri.conf.json) does not exist yet,
+#   create that tag and a GitHub Release with the zip. So: bump the version, merge, done.
+# - Tag vX.Y.Z pushed by hand: same release; the tag must match the version.
 name: Build & Release
 
 on:
@@ -40,6 +41,13 @@ jobs:
           if ($mf -ne "$v.0") { throw "windows-app-manifest.xml version $mf != $v.0" }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "Tag $env:GITHUB_REF_NAME does not match version v$v" }
           "version=$v" >> $env:GITHUB_OUTPUT
+          $publish = 'false'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $publish = 'true' }
+          elseif ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -eq 'main') {
+            git fetch --tags --quiet
+            if (-not (git tag -l "v$v")) { $publish = 'true' }
+          }
+          "publish=$publish" >> $env:GITHUB_OUTPUT
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -85,8 +93,11 @@ jobs:
           path: dist/BuildLens/
 
       - name: Publish release
-        if: github.ref_type == 'tag'
+        if: steps.ver.outputs.publish == 'true'
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: BuildLens ${{ steps.ver.outputs.version }}
           files: ${{ steps.pkg.outputs.zip }}
           generate_release_notes: true
