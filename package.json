@@ -1,0 +1,9 @@
+{
+  "name": "buildlens",
+  "private": true,
+  "type": "module",
+  "description": "Dev scripts only. The app itself has no JS dependencies.",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  }
+}

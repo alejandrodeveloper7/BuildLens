@@ -1,0 +1,79 @@
+# Catalog
+
+Check here before creating anything. Keep it in sync with the code (same commit).
+
+## Dependencies
+| Where | Dependency | Why |
+|---|---|---|
+| Rust | `tauri` 2 (`custom-protocol`, `tray-icon`) | Window, IPC, tray (D-001) |
+| Rust | `tauri-plugin-dialog` 2 | Open/save/folder dialogs |
+| Rust | `serde`, `serde_json` | Command results |
+| Rust build | `tauri-build` 2 | Version info + manifest (`build.rs`) |
+| JS | none | Zero dependencies on purpose. Tests use `node:test`. |
+| CI | `actions/checkout`, `setup-node`, `dtolnay/rust-toolchain`, `Swatinem/rust-cache`, `upload-artifact`, `softprops/action-gh-release`, `rcedit` 2.0.0 | Build & release |
+
+## `src/report.js` (pure) – Editor.log parsing
+| Export | What |
+|---|---|
+| `parseEditorLog(text, ctx?)` | → `{builds, ctx, consumed}`. Build shape in `architecture.md`. |
+| `createLogReader()`, `feedLog(reader, chunk)` | Incremental reading for watch mode (D-005). |
+| `newContext()` | Parse context (Unity version, project path). |
+| `parseSize(num, unit)` | "21.3", "mb" → bytes (1024-based). |
+| `projectKey(path)`, `projectName(path)` | Normalized key / display name of a game. |
+| `buildId(build)` | `<utp time>-<pid>` or content hash. |
+| `BUILD_TARGETS`, `CATEGORIES` | BuildTarget enum → label; report categories → keys. |
+
+## `src/assets.js` (pure) – analysis and formatting
+| Export | What |
+|---|---|
+| `KINDS`, `KIND_LABEL` | Asset kinds in display order (colors: CSS `--k-<kind>`). |
+| `kindOf(path)`, `classify(assets)`, `extOf`, `baseName`, `parseBuiltin`, `isProjectFile` | Classification. |
+| `unlistedBytes(build)`, `sizeByKind(build)` | Not itemized remainder; totals per kind. |
+| `buildTree(assets, groupBy, unlisted)`, `nodePath(root, names)` | Folder/kind tree for the treemap. |
+| `parseTextureMeta(text)`, `effectiveTextureSettings(meta, platform)`, `metaPlatform(platform)` | TextureImporter .meta. |
+| `isUncompressedFormat(fmt, compression)`, `TEXTURE_FORMATS`, `formatName` | Texture formats. |
+| `importedSize(w, h, max)`, `analyzeTextures(assets, platform, info)`, `OVERSIZE`, `HEAVY_BYTES` | Texture checks (D-009). |
+| `imageSize(bytes, ext)`, `headBytes(ext)` | Image header dimensions (PNG, JPEG, GIF, BMP, TGA, PSD, EXR, HDR, TIFF). |
+| `duplicateCandidates`, `pathsToHash`, `duplicatesByHash` | Duplicates (D-010). |
+| `fmtBytes`, `fmtDuration`, `fmtPct` | Formatting helpers. Use these, don't write new ones. |
+
+## `src/treemap.js` (pure)
+| Export | What |
+|---|---|
+| `squarify(items, rect)` | Squarified layout of one level. |
+| `layoutTree(node, rect, opts)` | Nested layout; cells `{x,y,w,h,node,depth,folder,expanded,trail}`. |
+| `hitTest(cells, x, y)` | Deepest cell under a point. |
+| `treemapSVG(node, colors, fmt)` | Static SVG (HTML export). |
+
+## `src/history.js` (pure)
+`summarize(build)`, `mergeIndex(index, builds)` → `{index, fresh}`, `emptyIndex()`, `projects(index)`, `buildFile(id)`.
+
+## `src/export.js` (pure)
+`toCSV(build, an)`, `toHTML(build, an, tree, colors)`, `assetFlags(an)` (path → flag labels, also used by the UI).
+
+## `src/app.js` (UI) – main pieces
+`S` state · storage (`readJSON`, `writeJSON`, `loadBuild`, `addBuilds`, `saveSettings`) · log (`importFile`,
+`pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `rebuildTree`, `projectRoot`,
+`scanProject`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap`, `renderCrumbs`,
+`renderTable`, `drawRows`) · `COLS` table column specs per tab · `selectAsset` · `doExport` · `toast`, `status`.
+UI patterns: `.card`, `.bar` (label + value + track), `.check`, `.seg`, `.tabs`, virtualized table
+(`.thead` / `.tbody` / `.trow`, `ROW_H`), `.modal-back` + `.modal`, `.toast`, `.tip`.
+
+## Rust commands (`src-tauri/src/main.rs`)
+| Command | What |
+|---|---|
+| `log_paths()` | Default Editor.log / Editor-prev.log paths. |
+| `file_stat(path)` | `{size, mtime, ctime}` or null. |
+| `read_log(path, offset)` | `{text, next, reset}` up to the last full line; shared read while Unity writes. |
+| `read_text(path)`, `write_text(path, text)` | Text files (write is atomic via .tmp + rename). |
+| `data_dir()`, `dir_exists(path)` | Portable data folder; folder check. |
+| `project_stats(root, paths)`, `read_texts(root, paths)`, `read_heads(root, paths, sizes)`, `hash_files(root, paths)` | Batch project file access (heads: raw `[len u32][bytes]…`). |
+| `watch_file(path)` | File the watcher thread polls; emits event `log-changed`. |
+| `set_close_to_tray(enabled)`, `set_tray_tooltip(text)`, `quit_app()` | Tray behaviour. |
+| `set_autostart(enabled)`, `get_autostart()` | HKCU Run key (D-008). |
+Internal: `open_shared`, `stat_of`, `resolve_data_dir`, `single_instance`, `start_watcher`, `show_main`, `reg`.
+
+## Tests
+`tests/report.test.mjs` (parser), `tests/assets.test.mjs` (analysis, treemap, history, export).
+Fixtures: `tests/fixtures/windows-6000.0.log` (Windows build, 3661 assets), `tests/fixtures/android-two-editors.log`
+(two Editors, 2 failed + 1 successful Android build).

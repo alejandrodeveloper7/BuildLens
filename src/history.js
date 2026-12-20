@@ -1,0 +1,54 @@
+// Build history: one entry per build, grouped by game (Unity project). Pure helpers; the app
+// stores the index and each build's JSON through Rust (see app.js · history section).
+import { projectKey, projectName } from './report.js';
+
+/** Small record kept in history/index.json for every build. */
+export function summarize(build) {
+  return {
+    id: build.id,
+    time: build.time,
+    platform: build.platform,
+    result: build.result,
+    editorVersion: build.editorVersion,
+    projectPath: build.projectPath,
+    project: projectKey(build.projectPath),
+    name: projectName(build.projectPath),
+    completeSize: build.completeSize,
+    totalUser: build.totalUser,
+    durationMs: build.durationMs,
+    assets: build.assets.length,
+    errors: build.errors.length,
+  };
+}
+
+/**
+ * Add new builds to the index. Returns the new index and the builds that were not known yet.
+ * @param {{builds: object[]}} index
+ * @param {object[]} builds parsed builds
+ */
+export function mergeIndex(index, builds) {
+  const known = new Set(index.builds.map((b) => b.id));
+  const fresh = builds.filter((b) => !known.has(b.id));
+  const all = [...index.builds, ...fresh.map(summarize)].sort((a, b) => (b.time || 0) - (a.time || 0));
+  return { index: { ...index, builds: all }, fresh };
+}
+
+export function emptyIndex() { return { version: 1, builds: [], projects: {} }; }
+
+/**
+ * Games in the index, most recent build first.
+ * @returns {{key:string, name:string, path:string, last:number, count:number}[]}
+ */
+export function projects(index) {
+  const m = new Map();
+  for (const b of index.builds) {
+    const p = m.get(b.project) || { key: b.project, name: b.name, path: b.projectPath, last: 0, count: 0 };
+    p.count++;
+    if ((b.time || 0) > p.last) p.last = b.time || 0;
+    m.set(b.project, p);
+  }
+  return [...m.values()].sort((a, b) => b.last - a.last);
+}
+
+/** File name for a build's JSON (safe on Windows). */
+export function buildFile(id) { return `build-${String(id).replace(/[^\w.-]/g, '_')}.json`; }

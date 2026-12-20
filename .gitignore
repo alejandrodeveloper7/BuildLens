@@ -1,0 +1,7 @@
+/src-tauri/target/
+/src-tauri/gen/
+BuildLens_data/
+/dist/
+*.zip
+.DS_Store
+Thumbs.db

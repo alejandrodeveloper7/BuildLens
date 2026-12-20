@@ -1,0 +1,25 @@
+# Mistakes already made (do not repeat)
+
+**M-001 · One Editor.log can contain two Editors**
+The Android test log starts with a Unity 6000.3 session (project A) and continues with a 6000.0 session
+(project B) without a new command-line header. Taking the project and version from the first header gives
+the wrong game. Fixed by tracking hints line by line (D-003) and the utp `EditorInfo` version.
+
+**M-002 · `WorkingDir:` can point inside Library**
+Android Gradle steps log `WorkingDir: <project>/Library/Bee/Android/Prj/IL2CPP/Gradle/launcher`. Taken as-is,
+the build got a "new game". Fixed by cutting `\Library\...` and `\Temp\...` (only with something after them).
+
+**M-003 · Local Windows compile check needs mingw**
+`cargo check --target x86_64-pc-windows-gnu` fails in tauri-winres without `x86_64-w64-mingw32-windres` and
+`x86_64-w64-mingw32-gcc` (`apt-get install gcc-mingw-w64-x86-64`). Release builds use MSVC on CI anyway.
+
+**M-004 · Folders cut by the depth limit looked empty**
+Folders that the nested layout did not expand were drawn as dark containers with nothing inside. Fixed:
+`layoutTree` marks `expanded`, other folders are drawn as a colored block of their dominant kind.
+
+**M-005 · "Not itemized" filled the whole Android treemap**
+631 of 652 MB. Made it opt-in (D-011).
+
+**M-006 · Unrealistic test sizes**
+A "small" 512² texture of 1 MB is ~3 bytes/pixel, i.e. really uncompressed. Pick test sizes from real formats
+(DXT5/BC7 ≈ 1 B/px, RGBA32 = 4 B/px, ×4/3 with mips).
