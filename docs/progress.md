@@ -21,6 +21,7 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 
 ## Next steps
+- User: create the v0.1.0 release (tag on main, see M-007); the workflow attaches the zip.
 - User test on Windows: tray, autostart, a real build while the app is hidden, project scan speed on big projects.
 - v2: compare two builds (what grew and why). History already keeps every build.
 - Extensions: Addressables / AssetBundles reports; optional Unity Editor script that exports the
