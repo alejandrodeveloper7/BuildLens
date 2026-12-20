@@ -68,3 +68,8 @@ The repo was empty; CI and releases run from main. Later work goes through branc
 **D-014 · 2026-12-20 · Tests use trimmed real logs**
 `tests/fixtures/*.log` keep the lines the parser uses (header, hints, utp, build markers, reports, errors)
 plus a little noise, cut from the user's real logs (370 KB + 210 KB instead of 13 MB).
+
+**D-015 · 2026-12-20 · Release when a new version reaches main (same as HueGroups)**
+On a push to `main`, CI reads the version from `tauri.conf.json`; if tag `v<version>` doesn't exist it creates
+the tag and the GitHub Release with the zip. Hand-pushed tags still work. Manual tagging rejected: sessions
+can't push tags (M-007) and the project rule asks for automatic releases.

@@ -25,7 +25,5 @@ A "small" 512² texture of 1 MB is ~3 bytes/pixel, i.e. really uncompressed. Pic
 (DXT5/BC7 ≈ 1 B/px, RGBA32 = 4 B/px, ×4/3 with mips).
 
 **M-007 · Claude's sessions cannot push tags**
-`git push origin v0.1.0` is cut off by the session proxy and the API refuses ref creation. Release step for
-the user: GitHub > Releases > Draft a new release, tag `vX.Y.Z` on `main` (creating the tag there triggers the
-workflow, which attaches the zip), or push the tag from their own PC. Before that, the zip of every push to
-main is available as a workflow artifact.
+`git push origin v0.1.0` is cut off by the session proxy and the API refuses ref creation. Don't rely on
+tags pushed from a session: the workflow creates the tag itself when a new version reaches `main` (D-015).
