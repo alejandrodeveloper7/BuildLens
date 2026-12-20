@@ -23,3 +23,9 @@ Folders that the nested layout did not expand were drawn as dark containers with
 **M-006 · Unrealistic test sizes**
 A "small" 512² texture of 1 MB is ~3 bytes/pixel, i.e. really uncompressed. Pick test sizes from real formats
 (DXT5/BC7 ≈ 1 B/px, RGBA32 = 4 B/px, ×4/3 with mips).
+
+**M-007 · Releases that wait for a hand-pushed tag**
+A release that waits for a tag pushed by hand is easy to miss. Release step:
+GitHub > Releases > Draft a new release, tag `vX.Y.Z` on `main` (creating the tag there triggers the
+workflow, which attaches the zip), or push the tag. Before that, the zip of every push to
+main is available as a workflow artifact.
