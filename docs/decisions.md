@@ -1,0 +1,70 @@
+# Decisions
+
+Format: **ID · date · title** – decision, why, alternatives rejected. Never delete; mark superseded.
+
+**D-001 · 2026-12-20 · Tauri 2 + vanilla JS, same base as HueGroups**
+Small portable exe using the system WebView2; reuses HueGroups' CI (windows-latest, MSVC, static WebView2
+loader), manifest, rcedit metadata step and doc harness. Electron (100+ MB) and .NET (60–80 MB) rejected.
+
+**D-002 · 2026-12-20 · Read Editor.log instead of Unity's BuildReport API**
+Works with any project without adding code to it, and the user's ask was "read the Editor.log".
+Trade-off: sizes are uncompressed and Unity only logs player builds. A Unity Editor script that exports
+the BuildReport stays as a later extension (with Addressables / AssetBundles).
+
+**D-003 · 2026-12-20 · Project path from several log hints**
+Order of strength: `-projectpath` / "Successfully changed project path", `WorkingDir:` lines (written by the
+build's own compile steps), `[LAYOUT] ... UserSettings` lines. Inside a build the strongest hint seen wins.
+Paths under `<project>\Library\...` or `\Temp\...` are cut back to the project root. Needed because a log
+can mix two Editors (M-001).
+
+**D-004 · 2026-12-20 · History = index.json + one JSON per build, next to the exe**
+`BuildLens_data/history` keeps the app portable and each build small to load. Builds are deduplicated by id
+(`<utp time>-<pid>`, else a content hash), so re-reading Editor.log / Editor-prev.log is harmless.
+A database (SQLite) rejected: new dependency, nothing to query that the index can't do.
+
+**D-005 · 2026-12-20 · Incremental log reading**
+Rust `read_log(path, offset)` returns text up to the last complete line plus the next offset. The parser
+returns `consumed`; an unfinished build stays in `reader.pending` and is parsed again when more text arrives.
+A replaced log (new creation time or smaller than the offset) restarts from 0 and re-reads Editor-prev.log.
+
+**D-006 · 2026-12-20 · Watch Editor.log from a Rust thread, by polling**
+A 1.5 s `metadata()` poll in a Rust thread emits `log-changed`; JS then reads the new part. Runs in Rust
+because a hidden webview (tray mode) throttles JS timers. Polling rejected `notify` crate: new dependency and
+Unity's frequent appends would fire constantly anyway. A 15 s JS interval stays as a safety net.
+
+**D-007 · 2026-12-20 · Single instance with a lock file, no plugin**
+`BuildLens_data/instance.lock` opened with share mode 0; a second launch can't open it, writes
+`show.request` and exits; the watcher thread shows the window. `tauri-plugin-single-instance` rejected
+(dependency). Autostart + a manual launch would otherwise run two watchers.
+
+**D-008 · 2026-12-20 · Start with Windows via `reg.exe` (HKCU Run)**
+Current user only, no admin rights, `"<exe>" --tray` starts hidden. Uses `reg.exe` with CREATE_NO_WINDOW.
+`winreg` / `tauri-plugin-autostart` rejected: dependencies for three registry calls. Off by default.
+
+**D-009 · 2026-12-20 · Texture checks**
+Uncompressed = import settings say so (format in the uncompressed set, or Automatic + compression None, using
+the platform override when `overridden: 1`), or, without a .meta, ≥ 2.9 bytes/pixel measured from the build
+size and image size (÷ 4/3 for mips). Oversized = long side in the build > 2048 (`OVERSIZE`). Without any
+project data, ≥ 8 MB in the build is flagged as heavy (`HEAVY_BYTES`). Image sizes come from file headers
+parsed in JS (PNG, JPEG, GIF, BMP, TGA, PSD, EXR, HDR, TIFF): no image library needed.
+
+**D-010 · 2026-12-20 · Duplicates in two steps**
+Without disk access: same file name + same build size at different paths ("not verified"). With the project:
+stat every listed file, hash only files whose disk size matches another (std SipHash + size, enough to spot
+copies, not security). Wasted = group total − largest copy.
+
+**D-011 · 2026-12-20 · Treemap on canvas, squarified, "Not itemized" hidden by default**
+Squarified layout (Bruls et al.) nested 4 levels, folders that can't be expanded drawn as a colored block.
+The unlisted remainder (engine, code, native libs) is 96 % of the Android test build and hides the assets,
+so it is opt-in in the treemap; the "By type" bars always show it.
+
+**D-012 · 2026-12-20 · Exports: static HTML + CSV with BOM**
+HTML report has no scripts (safe to share), includes an SVG treemap from the same layout code. CSV starts
+with a UTF-8 BOM so Excel reads accents in paths correctly.
+
+**D-013 · 2026-12-20 · First commit straight to main**
+The repo was empty; CI and releases run from main. Later work goes through branches and PRs.
+
+**D-014 · 2026-12-20 · Tests use trimmed real logs**
+`tests/fixtures/*.log` keep the lines the parser uses (header, hints, utp, build markers, reports, errors)
+plus a little noise, cut from the user's real logs (370 KB + 210 KB instead of 13 MB).

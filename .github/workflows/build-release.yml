@@ -1,0 +1,92 @@
+# Builds BuildLens on Windows and publishes a portable zip.
+# - Pull requests and pushes to main: run tests + build, upload the zip as a workflow artifact.
+# - Tag vX.Y.Z: same, then create a GitHub Release with the zip.
+#   The tag must match "version" in src-tauri/tauri.conf.json.
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      FILE_DESCRIPTION: BuildLens - see what takes space in your Unity builds
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Tests
+        run: npm test
+
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $c = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($v -ne $c) { throw "tauri.conf.json version $v != Cargo.toml version $c" }
+          $mf = [regex]::Match((Get-Content src-tauri/windows-app-manifest.xml -Raw), 'name="alejandrodeveloper7\.BuildLens" version="([^"]+)"').Groups[1].Value
+          if ($mf -ne "$v.0") { throw "windows-app-manifest.xml version $mf != $v.0" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "Tag $env:GITHUB_REF_NAME does not match version v$v" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build exe (MSVC, WebView2 loader linked statically)
+        working-directory: src-tauri
+        run: cargo build --release --locked
+
+      - name: Set file description
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -OutFile rcedit.exe
+          ./rcedit.exe src-tauri/target/release/buildlens.exe --set-version-string FileDescription "$env:FILE_DESCRIPTION" --set-version-string OriginalFilename "BuildLens.exe" --set-version-string InternalName "BuildLens"
+
+      - name: Check exe metadata
+        shell: pwsh
+        run: |
+          $i = (Get-Item src-tauri/target/release/buildlens.exe).VersionInfo
+          $i | Format-List ProductName, FileDescription, FileVersion, ProductVersion, CompanyName, LegalCopyright, OriginalFilename
+          if ($i.ProductName -ne 'BuildLens') { throw 'ProductName missing' }
+          if ($i.FileDescription -ne $env:FILE_DESCRIPTION) { throw 'FileDescription missing' }
+          if ($i.ProductVersion -ne '${{ steps.ver.outputs.version }}') { throw 'Version mismatch' }
+          if (-not $i.CompanyName -or -not $i.LegalCopyright) { throw 'Publisher / copyright missing' }
+
+      - name: Package portable zip
+        id: pkg
+        shell: pwsh
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          New-Item -ItemType Directory -Force dist/BuildLens | Out-Null
+          Copy-Item src-tauri/target/release/buildlens.exe dist/BuildLens/BuildLens.exe
+          (Get-Content packaging/README.txt -Raw).Replace('{{VERSION}}', $v) | Set-Content dist/BuildLens/README.txt -NoNewline
+          $zip = "BuildLens-$v-portable-win64.zip"
+          Compress-Archive -Path dist/BuildLens -DestinationPath "dist/$zip" -Force
+          "zip=dist/$zip" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BuildLens-${{ steps.ver.outputs.version }}-portable-win64
+          path: dist/BuildLens/
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ steps.pkg.outputs.zip }}
+          generate_release_notes: true

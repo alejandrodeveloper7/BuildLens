@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BuildLens</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="toolbar">
+  <div class="brand"><span class="logo"><i></i><i></i><i></i></span>BuildLens</div>
+  <div class="tb-group">
+    <label class="sel-label" for="selProject">Game</label>
+    <select id="selProject" title="Game (Unity project)"></select>
+    <label class="sel-label" for="selBuild">Build</label>
+    <select id="selBuild" class="wide" title="Builds of this game, newest first"></select>
+  </div>
+  <div class="tb-sep"></div>
+  <button id="btnOpenLog" title="Open an Editor.log file (Ctrl+O)"><i class="ic ic-open"></i>Open log</button>
+  <div class="spacer"></div>
+  <span class="watch" id="watch" title=""><i class="dot"></i><span id="watchText">Starting…</span></span>
+  <button id="btnProject" title="Project folder of this game, used for texture and duplicate checks"><i class="ic ic-folder"></i>Project folder</button>
+  <button id="btnExport" class="primary" disabled title="Export this build (Ctrl+E)"><i class="ic ic-export"></i>Export</button>
+  <button id="btnSettings" class="icon" title="Settings"><i class="ic ic-gear"></i></button>
+</header>
+
+<main class="layout" id="layout">
+  <aside class="panel side" id="side">
+    <div class="empty-side" id="sideEmpty">No build selected.</div>
+    <div id="sideBody" hidden>
+      <div class="sum-head">
+        <div class="sum-size" id="sumSize">–</div>
+        <div class="sum-badges"><span class="badge plat" id="sumPlatform"></span><span class="badge" id="sumResult"></span></div>
+        <div class="sum-meta" id="sumMeta"></div>
+      </div>
+      <section class="card">
+        <div class="card-head"><span>By type</span><span class="hint" id="userShare"></span></div>
+        <div class="bars" id="kindBars"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><span>Checks</span><span class="hint" id="scanState"></span></div>
+        <button class="check" id="chkTextures" data-tab="textures"><span class="ck-ic warn"></span><span class="ck-txt"><b id="chkTexN">–</b><small id="chkTexS">Heavy textures</small></span></button>
+        <button class="check" id="chkDups" data-tab="duplicates"><span class="ck-ic dup"></span><span class="ck-txt"><b id="chkDupN">–</b><small id="chkDupS">Duplicates</small></span></button>
+        <button class="check" id="chkErrors" data-tab="errors" hidden><span class="ck-ic err"></span><span class="ck-txt"><b id="chkErrN">–</b><small>Errors in the log</small></span></button>
+      </section>
+      <section class="card">
+        <div class="card-head"><span>Build time</span><span class="hint" id="stepsTotal"></span></div>
+        <div class="bars steps" id="stepBars"></div>
+      </section>
+      <section class="card proj">
+        <div class="card-head"><span>Project</span></div>
+        <div class="proj-path" id="projPath"></div>
+      </section>
+    </div>
+  </aside>
+
+  <section class="center">
+    <div class="map-wrap">
+      <div class="map-head">
+        <div class="crumbs" id="crumbs"></div>
+        <div class="spacer"></div>
+        <div class="legend" id="legend"></div>
+        <label class="only" title="Engine, scripts and native libraries that Unity counts in the build size but does not list per file"><input type="checkbox" id="showUnlisted"> Not itemized</label>
+        <div class="seg" id="groupSeg" title="Treemap grouping">
+          <button data-g="folder" class="on">Folders</button><button data-g="kind">Types</button>
+        </div>
+      </div>
+      <div class="map" id="map">
+        <canvas id="mapCanvas"></canvas>
+        <div class="map-empty" id="mapEmpty" hidden></div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+    </div>
+    <div class="splitter" id="splitter" title="Drag to resize"></div>
+    <div class="table-wrap" id="tableWrap">
+      <div class="tabs">
+        <button data-tab="assets" class="on">Assets <span class="count" id="cntAssets">0</span></button>
+        <button data-tab="textures">Heavy textures <span class="count" id="cntTextures">0</span></button>
+        <button data-tab="duplicates">Duplicates <span class="count" id="cntDuplicates">0</span></button>
+        <button data-tab="steps">Build steps</button>
+        <button data-tab="errors">Errors <span class="count" id="cntErrors">0</span></button>
+        <div class="spacer"></div>
+        <label class="only" id="onlyWrap"><input type="checkbox" id="onlyFlagged" checked> Only flagged</label>
+        <input id="filter" placeholder="Filter by path…  (Ctrl+F)" spellcheck="false">
+      </div>
+      <div class="thead" id="thead"></div>
+      <div class="tbody" id="tbody"><div class="tsize" id="tsize"></div><div class="trows" id="trows"></div></div>
+    </div>
+  </section>
+</main>
+
+<footer class="status"><span id="status">Ready.</span><span id="status2"></span></footer>
+
+<div class="drop-overlay" id="dropOverlay"><div>Drop an Editor.log to read its builds</div></div>
+
+<!-- settings -->
+<div class="modal-back" id="settingsModal" hidden>
+  <div class="modal">
+    <h3>Settings</h3>
+    <div class="field check"><label><input type="checkbox" id="setTray"> Keep running in the tray when the window is closed</label>
+      <div class="hint">BuildLens keeps watching Editor.log, so builds made while the window is closed are not lost.</div></div>
+    <div class="field check"><label><input type="checkbox" id="setAutostart"> Start with Windows (in the tray)</label></div>
+    <div class="field"><label>Editor.log</label><div class="mono" id="setLog"></div></div>
+    <div class="field"><label>History is saved in</label><div class="mono" id="setData"></div></div>
+    <div class="modal-foot"><button id="btnQuit" class="danger-ghost">Quit BuildLens</button><div class="spacer"></div><button class="primary" id="setClose">Close</button></div>
+  </div>
+</div>
+
+<!-- export -->
+<div class="modal-back" id="exportModal" hidden>
+  <div class="modal">
+    <h3>Export this build</h3>
+    <div class="ex-opts">
+      <button class="ex-opt" id="exHtml"><b>HTML report</b><span>Treemap, checks and the largest assets in one page you can share.</span></button>
+      <button class="ex-opt" id="exCsv"><b>CSV</b><span>Every asset with size, type and flags, for Excel or Sheets.</span></button>
+    </div>
+    <div class="modal-foot"><div class="spacer"></div><button id="exCancel">Cancel</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

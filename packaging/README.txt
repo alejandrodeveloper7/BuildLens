@@ -1,0 +1,29 @@
+BuildLens {{VERSION}} - portable
+==========================
+
+Run BuildLens.exe. No install needed, nothing else to copy.
+History and settings are stored in "BuildLens_data" next to the exe (when the folder is writable,
+otherwise in %APPDATA%\BuildLens).
+
+First launch: Windows SmartScreen may say "Windows protected your PC" because the
+exe isn't digitally signed. Click "More info" > "Run anyway".
+
+Requires Microsoft Edge WebView2 Runtime (already included in Windows 11). If the app doesn't
+open, install it from: https://developer.microsoft.com/microsoft-edge/webview2/
+
+How it works
+- BuildLens reads Unity's Editor.log (%LOCALAPPDATA%\Unity\Editor\Editor.log) and Editor-prev.log.
+  Every build Unity finishes there is saved to the history, grouped by game (Unity project).
+- Leave it running: closing the window keeps it in the tray (notification area), still watching the log.
+  New builds appear on their own. Right-click the tray icon > Quit to close it for real.
+  Settings (gear): turn that off, or start BuildLens with Windows.
+- Treemap: click a folder to zoom in, right-click or Backspace to go back. Folders / Types switches
+  the grouping. "Not itemized" adds what Unity counts but does not list (engine, code, native libraries).
+- Checks: heavy textures (uncompressed or larger than 2048 px in the build) and duplicate files.
+  They read the project's .meta files and images, so the project folder must exist on this PC.
+  BuildLens finds it from the log; if it moved, use "Project folder".
+- Open log (Ctrl+O) or drop any Editor.log to read builds from it.
+- Export (Ctrl+E): HTML report or CSV.
+
+Sizes are uncompressed, as Unity reports them. Unity only writes the size report for player builds
+that finish (not for Addressables or AssetBundles).

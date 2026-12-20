@@ -1,0 +1,23 @@
+[package]
+name = "buildlens"
+version = "0.1.0"
+edition = "2021"
+description = "BuildLens - see what takes space in your Unity builds"
+authors = ["alejandrodeveloper7"]
+repository = "https://github.com/alejandrodeveloper7/BuildLens"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol", "tray-icon"] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
