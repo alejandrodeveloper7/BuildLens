@@ -27,13 +27,32 @@ export function summarize(build) {
  * @param {object[]} builds parsed builds
  */
 export function mergeIndex(index, builds) {
-  const known = new Set(index.builds.map((b) => b.id));
+  // Deleted builds stay deleted: re-reading Editor.log must not bring them back.
+  const known = new Set([...index.builds.map((b) => b.id), ...(index.deleted || [])]);
   const fresh = builds.filter((b) => !known.has(b.id));
   const all = [...index.builds, ...fresh.map(summarize)].sort((a, b) => (b.time || 0) - (a.time || 0));
   return { index: { ...index, builds: all }, fresh };
 }
 
-export function emptyIndex() { return { version: 1, builds: [], projects: {} }; }
+export function emptyIndex() { return { version: 1, builds: [], projects: {}, deleted: [] }; }
+
+/** Ids of deleted builds kept so they are not imported again (the log rarely holds more than a few). */
+export const MAX_DELETED = 5000;
+
+/**
+ * Remove builds from the index and remember their ids.
+ * @returns {object} new index
+ */
+export function removeBuilds(index, ids) {
+  const drop = new Set(ids);
+  const deleted = [...(index.deleted || []).filter((id) => !drop.has(id)), ...drop].slice(-MAX_DELETED);
+  return { ...index, builds: index.builds.filter((b) => !drop.has(b.id)), deleted };
+}
+
+/** Builds of a game that did not succeed. */
+export function failedBuilds(index, project) {
+  return index.builds.filter((b) => b.project === project && b.result !== 'Success');
+}
 
 /**
  * Games in the index, most recent build first.

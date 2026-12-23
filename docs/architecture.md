@@ -32,8 +32,8 @@ Unity Editor ──writes──▶ %LOCALAPPDATA%\Unity\Editor\Editor.log  (+ Ed
 - Build (as parsed, stored as JSON): `{id, target, platform, result, editorVersion, projectPath, time,
   durationMs, processId, steps[{name,ms}], categories{kind:bytes}, totalUser, completeSize,
   assets[{size,pct,path}], errors[string]}`. Ids: `<utp time>-<pid>` or `h<hash>` without utp.
-- Index: `{version, builds:[summary]}` newest first; games are derived from `project` (normalized path).
-- Settings `BuildLens_data/settings.json`: `closeToTray, roots{projectKey: folder}, groupBy, split, showUnlisted, view`
+- Index: `{version, builds:[summary], deleted:[id]}` newest first; games are derived from `project` (normalized path).
+- Settings `BuildLens_data/settings.json`: `closeToTray, roots{projectKey: folder}, groupBy, split, showUnlisted, view, treeCols`
   (`tree` | `sunburst` | `treemap`).
 - Webview data: `BuildLens_data/webview`. Lock: `BuildLens_data/instance.lock`; a second launch writes
   `show.request` and exits.

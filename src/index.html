@@ -14,6 +14,7 @@
     <select id="selProject" title="Game (Unity project)"></select>
     <label class="sel-label" for="selBuild">Build</label>
     <select id="selBuild" class="wide" title="Builds of this game, newest first"></select>
+    <button id="btnDelBuild" class="icon" title="Remove builds from the history" disabled><i class="ic ic-trash"></i></button>
   </div>
   <div class="tb-sep"></div>
   <button id="btnOpenLog" title="Open an Editor.log file (Ctrl+O)"><i class="ic ic-open"></i>Open log</button>
@@ -71,7 +72,7 @@
       <div class="map" id="map">
         <canvas id="mapCanvas"></canvas>
         <div class="tree-view" id="treeView" tabindex="0" hidden>
-          <div class="tv-head"><span>Name</span><span>Share of folder</span><span class="n">Size</span><span class="n">Files</span><span class="n">Of build</span></div>
+          <div class="tv-head" id="tvHead"><span>Name<i class="rs" data-c="0"></i></span><span>Share of folder<i class="rs" data-c="1"></i></span><span class="n">Size<i class="rs" data-c="2"></i></span><span class="n">Files<i class="rs" data-c="3"></i></span><span class="n">Of build<i class="rs" data-c="4"></i></span></div>
           <div class="tv-body" id="tvBody"><div class="tsize" id="tvSize"></div><div class="trows" id="tvRows"></div></div>
         </div>
         <div class="map-empty" id="mapEmpty" hidden></div>
@@ -110,6 +111,19 @@
     <div class="field"><label>Editor.log</label><div class="mono" id="setLog"></div></div>
     <div class="field"><label>History is saved in</label><div class="mono" id="setData"></div></div>
     <div class="modal-foot"><button id="btnQuit" class="danger-ghost">Quit BuildLens</button><div class="spacer"></div><button class="primary" id="setClose">Close</button></div>
+  </div>
+</div>
+
+<!-- delete builds -->
+<div class="modal-back" id="deleteModal" hidden>
+  <div class="modal">
+    <h3>Remove from the history</h3>
+    <p class="hint" style="margin:0 0 12px">Removed builds are not imported again, even if they are still in Editor.log.</p>
+    <div class="ex-opts">
+      <button class="ex-opt" id="delOne"><b>This build</b><span id="delOneTxt"></span></button>
+      <button class="ex-opt" id="delFailed"><b id="delFailedTitle">All failed builds</b><span id="delFailedTxt"></span></button>
+    </div>
+    <div class="modal-foot"><div class="spacer"></div><button id="delCancel">Cancel</button></div>
   </div>
 </div>
 
