@@ -95,3 +95,13 @@ outside the data folder.
 **D-019 · 2026-12-23 · Tree view columns in px plus a filler**
 Columns are `name bar size files share` in px followed by `minmax(0,1fr)`, so shrinking Name pulls the bars
 left on wide monitors instead of the name column absorbing all the space. Widths in `settings.treeCols`.
+
+**D-020 · 2026-12-23 · Comparison lives in the Tree view and the Assets table**
+A comparison is shown as Before / Change columns on the tree (diff entries fed to `buildTree`, removed files with
+size 0) rather than a new view. Sunburst and treemap stay current-size only: areas can't show negative change,
+and a "delta treemap" was judged harder to read than a sorted list. Default base = previous successful build
+of the same game; failed builds are skipped since they have no asset list.
+
+**D-021 · 2026-12-23 · Tree column widths keyed by column**
+`settings.treeCols` is now an object (`{name, bar, size, before, change, files, pct}`) because the compare columns
+come and go. The 0.3 array is migrated on read (`treeWidths`).
