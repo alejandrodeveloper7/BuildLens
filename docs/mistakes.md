@@ -27,3 +27,7 @@ A "small" 512² texture of 1 MB is ~3 bytes/pixel, i.e. really uncompressed. Pic
 **M-007 · Releases that wait for a hand-pushed tag**
 A release that waits for a tag pushed by hand is easy to miss. Don't rely on
 it: the workflow creates the tag itself when a new version reaches `main` (D-015).
+
+**M-008 · Comparing hover objects across redraws**
+Sunburst arcs (and treemap cells) are rebuilt on every draw, so `S.hover === cell` is never true after a redraw.
+Compare by `trail` (names from the shown node) instead.

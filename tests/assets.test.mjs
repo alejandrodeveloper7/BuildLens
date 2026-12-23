@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import * as A from '../src/assets.js';
 import { parseEditorLog } from '../src/report.js';
-import { squarify, layoutTree, hitTest, treemapSVG } from '../src/treemap.js';
+import { squarify, layoutTree, hitTest, treemapSVG, sunburstLayout, sunburstHit } from '../src/treemap.js';
 import * as H from '../src/history.js';
 import { toCSV, toHTML } from '../src/export.js';
 
@@ -229,4 +229,38 @@ test('formatting', () => {
   assert.equal(A.fmtDuration(121034), '2m 01s');
   assert.equal(A.fmtDuration(4000), '4s');
   assert.equal(A.fmtPct(1, 4), '25.0%');
+});
+
+test('type filter and tree view rows', () => {
+  const assets = A.classify(WIN.assets);
+  const tex = A.filterByKinds(assets, new Set(['texture']));
+  assert.ok(tex.length > 0 && tex.every((a) => a.kind === 'texture'));
+  assert.equal(A.filterByKinds(assets, new Set()).length, assets.length);
+  const tree = A.buildTree(assets);
+  const closed = A.flattenTree(tree, new Set());
+  assert.deepEqual(closed.map((r) => r.node.name), tree.children.map((c) => c.name));
+  const first = tree.children.find((c) => c.children);
+  const open = A.flattenTree(tree, new Set([first.name]));
+  assert.equal(open.length, closed.length + first.children.length);
+  const child = open.find((r) => r.depth === 1);
+  assert.equal(child.key, `${first.name}/${child.node.name}`);
+  assert.equal(child.parent, first);
+  assert.equal(A.countFiles(tree), assets.length);
+});
+
+test('sunburst layout covers the circle and hit test finds arcs', () => {
+  const tree = A.buildTree(A.classify(WIN.assets));
+  const arcs = sunburstLayout(tree, { depth: 3, minAngle: 0 });
+  const ring1 = arcs.filter((a) => a.depth === 1);
+  assert.ok(Math.abs(ring1.reduce((s, a) => s + (a.a1 - a.a0), 0) - 2 * Math.PI) < 1e-9);
+  assert.ok(Math.max(...arcs.map((a) => a.depth)) <= 3);
+  // Children sit inside their parent's angle.
+  for (const a of arcs.filter((x) => x.depth === 2)) {
+    const p = ring1.find((r) => r.trail[0] === a.trail[0]);
+    assert.ok(a.a0 >= p.a0 - 1e-9 && a.a1 <= p.a1 + 1e-9);
+  }
+  assert.equal(sunburstHit(arcs, 0, 0, 50, 40), 'center');
+  const top = sunburstHit(arcs, 0, -70, 50, 40);    // straight up, first ring: the largest child
+  assert.equal(top.node, tree.children[0]);
+  assert.equal(sunburstHit(arcs, 0, -500, 50, 40), null);
 });
