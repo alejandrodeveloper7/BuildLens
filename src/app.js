@@ -16,7 +16,7 @@ const ROW_H = 26;
 const S = {
   dataDir: '',
   logs: { current: '', previous: '' },
-  settings: { closeToTray: true, roots: {}, groupBy: 'folder', split: 0.56, showUnlisted: false, view: 'tree' },
+  settings: { closeToTray: true, roots: {}, groupBy: 'folder', split: 0.56, showUnlisted: false, view: 'tree', treeCols: null },
   index: H.emptyIndex(),
   cache: new Map(),       // build id → parsed build (from disk)
   project: null,          // project key shown
@@ -263,6 +263,7 @@ function renderSelectors() {
   sb.disabled = !builds.length;
   if (S.build) sb.value = S.build.id;
   $('btnExport').disabled = !S.build;
+  $('btnDelBuild').disabled = !S.build;
   $('btnProject').disabled = !S.build;
 }
 
@@ -786,6 +787,68 @@ function findTrail(node, path, trail = []) {
   return null;
 }
 
+// ---------------- deleting builds ----------------
+function openDelete() {
+  const b = S.build; if (!b) return;
+  const failed = H.failedBuilds(S.index, S.project);
+  $('delOneTxt').textContent = buildLabel(S.index.builds.find((x) => x.id === b.id) || H.summarize(b));
+  $('delFailed').hidden = !failed.length;
+  $('delFailedTitle').textContent = `All failed builds of ${R.projectName(b.projectPath)}`;
+  $('delFailedTxt').textContent = `${failed.length} build${failed.length === 1 ? '' : 's'} that did not finish.`;
+  $('deleteModal').hidden = false;
+}
+
+async function deleteBuilds(ids) {
+  $('deleteModal').hidden = true;
+  if (!ids.length) return;
+  const project = S.project;
+  S.index = H.removeBuilds(S.index, ids);
+  try { await writeJSON(pj(histDir(), 'index.json'), S.index); } catch (e) { toast(`Couldn't save history: ${e}`, true); return; }
+  for (const id of ids) {
+    S.cache.delete(id);
+    inv('delete_data_file', { path: pj(histDir(), 'builds', H.buildFile(id)) }).catch((e) => console.warn(e));
+  }
+  toast(`Removed ${ids.length} build${ids.length === 1 ? '' : 's'} from the history.`);
+  const next = S.index.builds.find((b) => b.project === project) || S.index.builds[0];
+  if (next) await selectBuild(next.id);
+  else { S.build = null; S.an = null; S.project = null; renderAll(); }
+  renderStatus();
+}
+
+// ---------------- tree view columns ----------------
+const TV_COLS = [380, 220, 90, 70, 70];
+const TV_MIN = [120, 60, 60, 44, 50];
+function applyTreeCols() {
+  const c = S.settings.treeCols || TV_COLS;
+  $('treeView').style.setProperty('--tv-cols', `${c.map((w) => `${w}px`).join(' ')} minmax(0, 1fr)`);
+}
+function wireTreeCols() {
+  let drag = null;
+  $('tvHead').addEventListener('mousedown', (e) => {
+    const h = e.target.closest('.rs'); if (!h) return;
+    e.preventDefault();
+    const cols = [...(S.settings.treeCols || TV_COLS)];
+    drag = { i: +h.dataset.c, x: e.clientX, w: cols[+h.dataset.c], cols, el: h };
+    h.classList.add('drag'); document.body.classList.add('col-resize');
+  });
+  $('tvHead').addEventListener('dblclick', (e) => {
+    const h = e.target.closest('.rs'); if (!h) return;
+    const cols = [...(S.settings.treeCols || TV_COLS)];
+    cols[+h.dataset.c] = TV_COLS[+h.dataset.c];
+    S.settings.treeCols = cols; applyTreeCols(); saveSettings();
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    drag.cols[drag.i] = Math.max(TV_MIN[drag.i], Math.round(drag.w + e.clientX - drag.x));
+    S.settings.treeCols = drag.cols; applyTreeCols();
+  });
+  window.addEventListener('mouseup', () => {
+    if (!drag) return;
+    drag.el.classList.remove('drag'); document.body.classList.remove('col-resize');
+    drag = null; saveSettings();
+  });
+}
+
 // ---------------- export ----------------
 async function doExport(kind) {
   $('exportModal').hidden = true;
@@ -808,6 +871,11 @@ function wire() {
   };
   $('selBuild').onchange = () => selectBuild($('selBuild').value);
   $('btnOpenLog').onclick = openLogDialog;
+  $('btnDelBuild').onclick = openDelete;
+  $('delOne').onclick = () => S.build && deleteBuilds([S.build.id]);
+  $('delFailed').onclick = () => deleteBuilds(H.failedBuilds(S.index, S.project).map((b) => b.id));
+  $('delCancel').onclick = () => { $('deleteModal').hidden = true; };
+  wireTreeCols();
   $('btnExport').onclick = () => { $('exportModal').hidden = false; };
   $('exHtml').onclick = () => doExport('html');
   $('exCsv').onclick = () => doExport('csv');
@@ -906,7 +974,7 @@ function wire() {
 
   window.addEventListener('keydown', (e) => {
     const inField = e.target.matches('input, select');
-    if (e.key === 'Escape') { $('settingsModal').hidden = true; $('exportModal').hidden = true; }
+    if (e.key === 'Escape') { $('settingsModal').hidden = true; $('exportModal').hidden = true; $('deleteModal').hidden = true; }
     if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); openLogDialog(); }
     if (e.ctrlKey && e.key.toLowerCase() === 'e' && S.build) { e.preventDefault(); $('exportModal').hidden = false; }
     if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('filter').focus(); $('filter').select(); }
@@ -970,6 +1038,7 @@ async function init() {
   S.index = await readJSON(pj(histDir(), 'index.json'), H.emptyIndex());
   for (const x of document.querySelectorAll('#groupSeg button')) x.classList.toggle('on', x.dataset.g === S.settings.groupBy);
   $('showUnlisted').checked = S.settings.showUnlisted;
+  applyTreeCols();
   applySplit();
   inv('set_close_to_tray', { enabled: S.settings.closeToTray });
   S.logs = await inv('log_paths');

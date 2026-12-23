@@ -1,6 +1,7 @@
 # Progress
 
-## State (v0.2.0, 2026-12-23)
+## State (v0.3.0, 2026-12-23)
+v0.3: resizable tree view columns and removing builds from the history (user feedback after using 0.2 on a 4K monitor).
 v0.2: three views (Tree, Sunburst, Treemap) and a type filter, after the user found treemap navigation slow.
 v0.1 (2026-12-20): first version. Builds on GitHub Actions (Windows, MSVC). Parser tested against real Unity 6000.0.23f1 logs
 (Windows and Android, including a log written by two Editors at once and two failed builds).
@@ -21,6 +22,11 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Export HTML (static SVG treemap) and CSV.
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 - Automatic release: a new version on main creates tag + GitHub Release (D-015).
+
+## Done in 0.3
+- Tree view columns: drag the header edges to resize, double-click an edge to reset; saved in settings.
+- Trash button next to the build list: remove this build, or all failed builds of the game. Removed ids are
+  kept in `index.deleted`, so re-reading Editor.log never brings them back. Files deleted via `delete_data_file`.
 
 ## Done in 0.2
 - View selector Tree / Sunburst / Treemap (saved). Tree is the default: WizTree-like expandable list, largest
