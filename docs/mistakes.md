@@ -31,3 +31,7 @@ tags pushed from a session: the workflow creates the tag itself when a new versi
 **M-008 · Comparing hover objects across redraws**
 Sunburst arcs (and treemap cells) are rebuilt on every draw, so `S.hover === cell` is never true after a redraw.
 Compare by `trail` (names from the shown node) instead.
+
+**M-009 · Positional settings for optional UI columns**
+Saving column widths as an array broke as soon as columns became conditional (compare mode). Key such settings
+by a stable id and migrate the old shape on read.

@@ -5,6 +5,7 @@ import * as A from './assets.js';
 import * as H from './history.js';
 import { layoutTree, hitTest, sunburstLayout, sunburstHit } from './treemap.js';
 import { toCSV, toHTML, assetFlags } from './export.js';
+import * as C from './compare.js';
 
 const T = window.__TAURI__;
 const inv = (cmd, args, opts) => T.core.invoke(cmd, args, opts);
@@ -16,7 +17,7 @@ const ROW_H = 26;
 const S = {
   dataDir: '',
   logs: { current: '', previous: '' },
-  settings: { closeToTray: true, roots: {}, groupBy: 'folder', split: 0.56, showUnlisted: false, view: 'tree', treeCols: null },
+  settings: { closeToTray: true, roots: {}, groupBy: 'folder', split: 0.56, showUnlisted: false, view: 'tree', treeCols: null, compare: 'off', cmpSort: 'size' },
   index: H.emptyIndex(),
   cache: new Map(),       // build id → parsed build (from disk)
   project: null,          // project key shown
@@ -28,8 +29,10 @@ const S = {
   kinds: new Set(),       // type filter from "By type" (empty = all)
   expanded: new Set(),    // tree view: open folder keys
   treeRows: [], treeSel: null,
+  baseId: null,           // build picked in "Compare with" (when settings.compare = 'pick')
+  onlyChanged: false,
   tab: 'assets', filter: '', onlyFlagged: true,
-  sort: { assets: ['size', -1], textures: ['size', -1], duplicates: ['wasted', -1], steps: ['order', 1], errors: ['order', 1] },
+  sort: { assetsCmp: ['change', -1], assets: ['size', -1], textures: ['size', -1], duplicates: ['wasted', -1], steps: ['order', 1], errors: ['order', 1] },
   rows: [], selPath: null,
   watch: { path: '', offset: 0, reader: R.createLogReader(), stat: null, busy: false, again: false },
 };
@@ -135,10 +138,11 @@ function setWatch(state, title) {
 async function selectBuild(id) {
   const b = await loadBuild(id);
   if (!b) { toast('That build is missing from the history folder.', true); return; }
+  if (S.build && R.projectKey(S.build.projectPath) !== R.projectKey(b.projectPath)) S.baseId = null;
   S.build = b;
   S.project = R.projectKey(b.projectPath);
   S.mapPath = []; S.selPath = null; S.hover = null; S.treeSel = null;
-  S.an = analyze(b);
+  S.an = analyze(b, await resolveBase(b));
   S.expanded = defaultExpanded(S.an.tree);
   if (!b.assets.length && b.result !== 'Success' && b.errors.length) S.tab = 'errors';
   else if (S.tab === 'errors' && !b.errors.length) S.tab = 'assets';
@@ -146,23 +150,51 @@ async function selectBuild(id) {
   scanProject(b, S.an, ++S.token);
 }
 
-function analyze(build) {
+function analyze(build, base = null) {
   const assets = A.classify(build.assets);
   const b = { ...build, assets };
-  return {
+  const an = {
     build: b, assets,
-    tree: makeTree(assets, b),
     textures: A.analyzeTextures(assets, build.platform),
     duplicates: A.duplicateCandidates(assets),
     scan: { state: 'idle' },
+    base: null, diff: null, diffSum: null,
   };
+  if (base && base.assets.length && b.assets.length) {
+    an.base = { ...base, assets: A.classify(base.assets) };
+    an.diff = C.diffAssets(an.base, b);
+    an.diffSum = C.diffSummary(an.base, b, an.diff);
+  }
+  an.tree = makeTree(an);
+  return an;
 }
 
-/** Tree for the views: type filter applied; "Not itemized" when enabled or picked in the filter. */
-function makeTree(assets, build) {
+/** Build to compare with, from the "Compare with" choice. Only successful builds of the same game. */
+async function resolveBase(build) {
+  const mode = S.settings.compare;
+  if (mode === 'off' || build.result !== 'Success') return null;
+  const key = R.projectKey(build.projectPath);
+  const ok = (x) => x && x.project === key && x.id !== build.id && x.result === 'Success';
+  let pick = null;
+  if (mode === 'pick') pick = S.index.builds.find((x) => x.id === S.baseId && ok(x));
+  if (!pick) {   // 'previous', or the picked build is gone: the newest older successful build
+    const older = S.index.builds.filter((x) => ok(x) && (x.time || 0) < (build.time || 0));
+    pick = older[0] || null;
+  }
+  return pick ? loadBuild(pick.id) : null;
+}
+
+/** Tree for the views: type filter applied; "Not itemized" when enabled or picked in the filter.
+ *  When comparing, the tree is built from the diff (removed files included, size 0) and annotated. */
+function makeTree(an) {
   const k = S.kinds;
-  const unlisted = (k.size ? k.has('unlisted') : S.settings.showUnlisted) ? A.unlistedBytes(build) : 0;
-  return A.buildTree(A.filterByKinds(assets, k), S.settings.groupBy, unlisted);
+  const withUnlisted = k.size ? k.has('unlisted') : S.settings.showUnlisted;
+  const tree = A.buildTree(A.filterByKinds(an.diff || an.assets, k), S.settings.groupBy, withUnlisted ? A.unlistedBytes(an.build) : 0);
+  if (!an.diff) return tree;
+  const u = tree.children.find((c) => c.kind === 'unlisted' && !c.asset);
+  if (u) { u.before = A.unlistedBytes(an.base); u.delta = u.size - u.before; }
+  C.annotateTree(tree, { byChange: S.settings.cmpSort === 'change' });
+  return S.onlyChanged ? C.onlyChanges(tree) || { name: 'Build', size: 0, before: 0, delta: 0, children: [] } : tree;
 }
 
 /** Open the biggest folder chain two levels deep, so the tree view starts somewhere useful. */
@@ -180,7 +212,7 @@ function defaultExpanded(tree) {
 
 function rebuildTree() {
   if (!S.an) return;
-  S.an.tree = makeTree(S.an.assets, S.an.build);
+  S.an.tree = makeTree(S.an);
   S.mapPath = []; S.hover = null;
   renderMap(); renderCrumbs();
 }
@@ -262,14 +294,50 @@ function renderSelectors() {
   sb.innerHTML = builds.map((b) => `<option value="${esc(b.id)}">${esc(buildLabel(b))}</option>`).join('') || '<option>No builds</option>';
   sb.disabled = !builds.length;
   if (S.build) sb.value = S.build.id;
+  renderBaseSelect();
   $('btnExport').disabled = !S.build;
   $('btnDelBuild').disabled = !S.build;
   $('btnProject').disabled = !S.build;
 }
 
+function renderBaseSelect() {
+  const sel = $('selBase'), b = S.build;
+  const others = b ? S.index.builds.filter((x) => x.project === S.project && x.id !== b.id && x.result === 'Success') : [];
+  sel.disabled = !b || b.result !== 'Success' || !others.length;
+  const base = S.an?.base;
+  sel.innerHTML = `<option value="off">No comparison</option><option value="previous">Previous build</option>`
+    + others.map((x) => `<option value="id:${esc(x.id)}">${esc(buildLabel(x))}</option>`).join('');
+  sel.value = S.settings.compare === 'pick' && base ? `id:${base.id}` : S.settings.compare === 'previous' ? 'previous' : 'off';
+  sel.title = base ? `Comparing with ${buildLabel(H.summarize(base))}` : 'Compare this build with another build of the same game';
+  $('cmpTools').hidden = !base || S.settings.view !== 'tree';
+  for (const x of document.querySelectorAll('#cmpSort button')) x.classList.toggle('on', x.dataset.s === S.settings.cmpSort);
+}
+
+function signed(n) { return n === 0 ? '0 B' : `${n > 0 ? '+' : '−'}${A.fmtBytes(Math.abs(n))}`; }
+function deltaHTML(n, status) {
+  if (status === 'added') return '<span class="d-new">new</span>';
+  if (status === 'removed') return '<span class="d-gone">removed</span>';
+  if (!n) return '<span class="d-same">–</span>';
+  return `<span class="${n > 0 ? 'd-up' : 'd-down'}">${signed(n)}</span>`;
+}
+
+function renderCompare() {
+  const an = S.an, card = $('cmpCard');
+  card.hidden = !an?.diffSum;
+  if (card.hidden) return;
+  const d = an.diffSum;
+  $('cmpWith').textContent = buildLabel(H.summarize(an.base));
+  $('cmpTotal').innerHTML = `${deltaHTML(d.delta)} <span class="hint">${d.before ? `${d.delta >= 0 ? '+' : '−'}${Math.abs((100 * d.delta) / d.before).toFixed(1)}%` : ''}</span>`;
+  $('cmpCounts').textContent = [`${d.added} new`, `${d.removed} removed`, `${d.grown} bigger`, `${d.shrunk} smaller`].join(' · ');
+  const kinds = Object.entries(d.byKind).filter(([, v]) => v.delta).sort((x, y) => Math.abs(y[1].delta) - Math.abs(x[1].delta)).slice(0, 5);
+  $('cmpKinds').innerHTML = kinds.map(([k, v]) => `<div class="bar"><span class="lab"><i class="sw" style="background:${KIND_COLORS[k]}"></i>${esc(A.KIND_LABEL[k] || k)}</span><span class="val">${deltaHTML(v.delta)}</span></div>`).join('')
+    || '<span class="hint">No size changes by type.</span>';
+}
+
 function renderSide() {
   const b = S.build, an = S.an;
   $('sideEmpty').hidden = !!b; $('sideBody').hidden = !b;
+  renderCompare();
   if (!b) return;
   const ok = b.result === 'Success';
   $('sumSize').textContent = ok ? A.fmtBytes(b.completeSize) : 'Build failed';
@@ -507,6 +575,7 @@ function drawSunburst(g, w, h) {
 // ---------------- tree view (WizTree-like) ----------------
 const TV_H = 26;
 function renderTreeView() {
+  applyTreeCols();
   S.treeRows = A.flattenTree(S.an.tree, S.expanded);
   if (S.treeSel && !S.treeRows.some((r) => r.key === S.treeSel)) S.treeSel = null;
   $('tvSize').style.height = `${S.treeRows.length * TV_H}px`;
@@ -520,6 +589,7 @@ function drawTreeRows() {
   const last = Math.min(S.treeRows.length, first + Math.ceil(body.clientHeight / TV_H) + 12);
   const total = S.build.completeSize || S.an.tree.size;
   const flags = assetFlags(S.an);
+  const cmp = !!S.an.diff;
   let html = '';
   for (let i = first; i < last; i++) {
     const r = S.treeRows[i], n = r.node;
@@ -527,12 +597,15 @@ function drawTreeRows() {
     const col = KIND_COLORS[n.kind] || KIND_COLORS.other;
     const f = n.asset && flags.get(n.asset.path);
     const sel = r.key === S.treeSel || (n.asset && n.asset.path === S.selPath);
-    html += `<div class="tv-row${r.open ? ' open' : ''}${sel ? ' sel' : ''}" data-i="${i}">`
+    const gone = n.asset?.status === 'removed' || (cmp && n.children && !n.size && n.before);
+    html += `<div class="tv-row${r.open ? ' open' : ''}${sel ? ' sel' : ''}${gone ? ' gone' : ''}" data-i="${i}">`
       + `<span class="tv-name" style="padding-left:${r.depth * 18}px"><i class="tv-tw${n.children ? ' has' : ''}"></i>`
       + `<i class="sw" style="background:${col}"></i><span class="nm" title="${esc(n.asset ? n.asset.path : r.key)}">${esc(n.name)}</span>`
       + (f ? `<span class="flag" title="${esc(f.join(' · '))}">● ${esc(f[0])}</span>` : '') + '</span>'
       + `<span class="tv-bar"><i style="width:${(100 * share).toFixed(2)}%;background:${col}"></i><b>${(100 * share).toFixed(1)}%</b></span>`
-      + `<span class="n">${A.fmtBytes(n.size)}</span><span class="n">${n.children ? A.countFiles(n).toLocaleString('en-US') : ''}</span>`
+      + `<span class="n">${n.size || !cmp ? A.fmtBytes(n.size) : '–'}</span>`
+      + (cmp ? `<span class="n">${n.before ? A.fmtBytes(n.before) : '–'}</span><span class="n">${deltaHTML(n.delta, n.asset?.status)}</span>` : '')
+      + `<span class="n">${n.children ? A.countFiles(n).toLocaleString('en-US') : ''}</span>`
       + `<span class="n">${A.fmtPct(n.size, total)}</span></div>`;
   }
   $('tvRows').style.top = `${first * TV_H}px`;
@@ -657,6 +730,14 @@ const COLS = {
     { k: 'path', l: 'Path', w: 'minmax(0,1fr)', v: (a) => a.path, c: 'p' },
     { k: 'flags', l: 'Flags', w: '190px', v: (a) => a._flags || '', c: 'flag' },
   ],
+  assetsCmp: [
+    { k: 'size', l: 'Size', w: '84px', n: 1, v: (a) => a.size, f: (a) => (a.size ? A.fmtBytes(a.size) : '–') },
+    { k: 'before', l: 'Before', w: '84px', n: 1, v: (a) => a.before, f: (a) => (a.before ? A.fmtBytes(a.before) : '–') },
+    { k: 'change', l: 'Change', w: '96px', n: 1, v: (a) => a.delta, f: (a) => deltaHTML(a.delta, a.status), html: 1 },
+    { k: 'kind', l: 'Type', w: '110px', v: (a) => A.KIND_LABEL[a.kind], f: (a) => `<i class="sw" style="background:${KIND_COLORS[a.kind]}"></i> ${esc(A.KIND_LABEL[a.kind])}`, html: 1 },
+    { k: 'path', l: 'Path', w: 'minmax(0,1fr)', v: (a) => a.path, c: 'p' },
+    { k: 'flags', l: 'Flags', w: '170px', v: (a) => a._flags || '', c: 'flag' },
+  ],
   textures: [
     { k: 'size', l: 'Size', w: '84px', n: 1, v: (t) => t.asset.size, f: (t) => A.fmtBytes(t.asset.size) },
     { k: 'res', l: 'In build', w: '96px', n: 1, v: (t) => (t.w ? t.w * t.h : -1), f: (t) => (t.w ? `${t.w}×${t.h}` : '–') },
@@ -681,18 +762,21 @@ const COLS = {
   ],
 };
 
+function sortKey() { return S.tab === 'assets' && S.an?.diff ? 'assetsCmp' : S.tab; }
+function colsFor(tab) { return tab === 'assets' && S.an?.diff ? COLS.assetsCmp : COLS[tab]; }
+
 function tableRows() {
   const an = S.an, b = S.build;
   if (!an) return [];
   const q = S.filter.trim().toLowerCase();
   const match = (p) => !q || p.toLowerCase().includes(q);
   const kindOk = (a) => !S.kinds.size || S.kinds.has(a.kind);
-  const [sk, sd] = S.sort[S.tab];
-  const col = COLS[S.tab].find((c) => c.k === sk) || COLS[S.tab][0];
+  const [sk, sd] = S.sort[sortKey()];
+  const col = colsFor(S.tab).find((c) => c.k === sk) || colsFor(S.tab)[0];
   const by = (x, y) => { const a = col.v(x), c = col.v(y); return (a < c ? -1 : a > c ? 1 : 0) * sd; };
   if (S.tab === 'assets') {
     const flags = assetFlags(an);
-    return an.assets.filter((a) => kindOk(a) && match(a.path)).map((a) => ({ ...a, _flags: (flags.get(a.path) || []).join(' · ') })).sort(by);
+    return (an.diff || an.assets).filter((a) => kindOk(a) && match(a.path)).map((a) => ({ ...a, _flags: (flags.get(a.path) || []).join(' · ') })).sort(by);
   }
   if (S.tab === 'textures') return an.textures.filter((t) => kindOk(t.asset) && (!S.onlyFlagged || t.flagged) && match(t.asset.path)).sort(by);
   if (S.tab === 'duplicates') {
@@ -720,9 +804,9 @@ function renderTable() {
   $('cntDuplicates').textContent = an ? an.duplicates.filter((d) => d.assets.some(kindOk)).length : 0;
   $('cntErrors').textContent = S.build ? S.build.errors.length : 0;
   $('onlyWrap').hidden = S.tab !== 'textures';
-  const cols = COLS[S.tab];
+  const cols = colsFor(S.tab);
   const tpl = cols.map((c) => c.w).join(' ');
-  const [sk, sd] = S.sort[S.tab];
+  const [sk, sd] = S.sort[sortKey()];
   $('thead').style.gridTemplateColumns = tpl;
   $('thead').innerHTML = cols.map((c) => `<span data-k="${c.k}" class="${c.k === sk ? 'sorted' : ''}" style="${c.n ? 'text-align:right' : ''}">${esc(c.l)}${c.k === sk ? (sd < 0 ? ' ↓' : ' ↑') : ''}</span>`).join('');
   S.rows = tableRows();
@@ -733,7 +817,7 @@ function renderTable() {
 
 function drawRows() {
   const body = $('tbody'), rows = $('trows');
-  const cols = COLS[S.tab], tpl = cols.map((c) => c.w).join(' ');
+  const cols = colsFor(S.tab), tpl = cols.map((c) => c.w).join(' ');
   if (!S.rows.length) {
     const msg = !S.build ? '' : S.tab === 'textures' ? (S.onlyFlagged ? 'No heavy textures. Untick “Only flagged” to see every texture.' : 'No textures in this build.')
       : S.tab === 'duplicates' ? 'No duplicate files found.' : S.tab === 'errors' ? 'No errors logged during this build.' : S.filter ? 'Nothing matches the filter.' : 'Nothing to show.';
@@ -816,36 +900,52 @@ async function deleteBuilds(ids) {
 }
 
 // ---------------- tree view columns ----------------
-const TV_COLS = [380, 220, 90, 70, 70];
-const TV_MIN = [120, 60, 60, 44, 50];
+const TV_DEF = [
+  { k: 'name', l: 'Name', w: 380, min: 120 },
+  { k: 'bar', l: 'Share of folder', w: 220, min: 60 },
+  { k: 'size', l: 'Size', w: 90, min: 60, n: 1 },
+  { k: 'before', l: 'Before', w: 90, min: 60, n: 1, cmp: 1 },
+  { k: 'change', l: 'Change', w: 100, min: 60, n: 1, cmp: 1 },
+  { k: 'files', l: 'Files', w: 70, min: 44, n: 1 },
+  { k: 'pct', l: 'Of build', w: 70, min: 50, n: 1 },
+];
+const TV_OLD = ['name', 'bar', 'size', 'files', 'pct'];   // settings.treeCols was an array in 0.3
+function treeWidths() {
+  let c = S.settings.treeCols;
+  if (Array.isArray(c)) c = Object.fromEntries(c.map((w, i) => [TV_OLD[i], w]));
+  return Object.fromEntries(TV_DEF.map((d) => [d.k, (c && c[d.k]) || d.w]));
+}
+function treeCols() { return TV_DEF.filter((d) => !d.cmp || S.an?.diff); }
 function applyTreeCols() {
-  const c = S.settings.treeCols || TV_COLS;
-  $('treeView').style.setProperty('--tv-cols', `${c.map((w) => `${w}px`).join(' ')} minmax(0, 1fr)`);
+  const w = treeWidths();
+  $('treeView').style.setProperty('--tv-cols', `${treeCols().map((d) => `${w[d.k]}px`).join(' ')} minmax(0, 1fr)`);
+  $('tvHead').innerHTML = treeCols().map((d) => `<span class="${d.n ? 'n' : ''}">${esc(d.l)}<i class="rs" data-c="${d.k}"></i></span>`).join('');
 }
 function wireTreeCols() {
   let drag = null;
   $('tvHead').addEventListener('mousedown', (e) => {
     const h = e.target.closest('.rs'); if (!h) return;
     e.preventDefault();
-    const cols = [...(S.settings.treeCols || TV_COLS)];
-    drag = { i: +h.dataset.c, x: e.clientX, w: cols[+h.dataset.c], cols, el: h };
+    const w = treeWidths();
+    drag = { k: h.dataset.c, x: e.clientX, w: w[h.dataset.c], cols: w, el: h };
     h.classList.add('drag'); document.body.classList.add('col-resize');
   });
   $('tvHead').addEventListener('dblclick', (e) => {
     const h = e.target.closest('.rs'); if (!h) return;
-    const cols = [...(S.settings.treeCols || TV_COLS)];
-    cols[+h.dataset.c] = TV_COLS[+h.dataset.c];
-    S.settings.treeCols = cols; applyTreeCols(); saveSettings();
+    const w = treeWidths();
+    w[h.dataset.c] = TV_DEF.find((d) => d.k === h.dataset.c).w;
+    S.settings.treeCols = w; applyTreeCols(); saveSettings();
   });
   window.addEventListener('mousemove', (e) => {
     if (!drag) return;
-    drag.cols[drag.i] = Math.max(TV_MIN[drag.i], Math.round(drag.w + e.clientX - drag.x));
-    S.settings.treeCols = drag.cols; applyTreeCols();
+    drag.cols[drag.k] = Math.max(TV_DEF.find((d) => d.k === drag.k).min, Math.round(drag.w + e.clientX - drag.x));
+    S.settings.treeCols = drag.cols;
+    $('treeView').style.setProperty('--tv-cols', `${treeCols().map((d) => `${drag.cols[d.k]}px`).join(' ')} minmax(0, 1fr)`);
   });
   window.addEventListener('mouseup', () => {
     if (!drag) return;
-    drag.el.classList.remove('drag'); document.body.classList.remove('col-resize');
-    drag = null; saveSettings();
+    document.body.classList.remove('col-resize');
+    drag = null; applyTreeCols(); saveSettings();
   });
 }
 
@@ -872,6 +972,20 @@ function wire() {
   $('selBuild').onchange = () => selectBuild($('selBuild').value);
   $('btnOpenLog').onclick = openLogDialog;
   $('btnDelBuild').onclick = openDelete;
+  $('selBase').onchange = async () => {
+    const v = $('selBase').value;
+    if (v.startsWith('id:')) { S.settings.compare = 'pick'; S.baseId = v.slice(3); } else S.settings.compare = v;
+    saveSettings();
+    if (S.build) {
+      const keep = { tab: S.tab, kinds: S.kinds };
+      await selectBuild(S.build.id);
+      S.tab = keep.tab;
+      if (S.an.diff && S.settings.view !== 'tree') { S.settings.view = 'tree'; saveSettings(); toast('Changes are shown in the Tree view and the Assets table.'); }
+      renderAll();
+    }
+  };
+  for (const btn of document.querySelectorAll('#cmpSort button')) btn.onclick = () => { S.settings.cmpSort = btn.dataset.s; saveSettings(); rebuildTree(); renderBaseSelect(); };
+  $('onlyChanged').onchange = () => { S.onlyChanged = $('onlyChanged').checked; rebuildTree(); };
   $('delOne').onclick = () => S.build && deleteBuilds([S.build.id]);
   $('delFailed').onclick = () => deleteBuilds(H.failedBuilds(S.index, S.project).map((b) => b.id));
   $('delCancel').onclick = () => { $('deleteModal').hidden = true; };
@@ -892,6 +1006,7 @@ function wire() {
   for (const btn of document.querySelectorAll('#viewSeg button')) btn.onclick = () => {
     S.settings.view = btn.dataset.v; saveSettings();
     S.hover = null; $('tip').hidden = true;
+    renderBaseSelect();
     renderCrumbs(); renderMap();
     if (S.settings.view === 'tree') $('treeView').focus();
   };
@@ -921,9 +1036,9 @@ function wire() {
   $('filter').oninput = () => { S.filter = $('filter').value; $('tbody').scrollTop = 0; renderTable(); };
   $('thead').onclick = (e) => {
     const k = e.target.closest('span')?.dataset.k; if (!k) return;
-    const [sk, sd] = S.sort[S.tab];
-    const col = COLS[S.tab].find((c) => c.k === k);
-    S.sort[S.tab] = [k, sk === k ? -sd : col.n || k === 'wasted' ? -1 : 1];
+    const [sk, sd] = S.sort[sortKey()];
+    const col = colsFor(S.tab).find((c) => c.k === k);
+    S.sort[sortKey()] = [k, sk === k ? -sd : col.n || k === 'wasted' ? -1 : 1];
     renderTable();
   };
   $('tbody').addEventListener('scroll', drawRows, { passive: true });
