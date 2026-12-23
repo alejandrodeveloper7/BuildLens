@@ -15,6 +15,8 @@
     <label class="sel-label" for="selBuild">Build</label>
     <select id="selBuild" class="wide" title="Builds of this game, newest first"></select>
     <button id="btnDelBuild" class="icon" title="Remove builds from the history" disabled><i class="ic ic-trash"></i></button>
+    <label class="sel-label" for="selBase">vs</label>
+    <select id="selBase" title="Compare this build with another build of the same game"></select>
   </div>
   <div class="tb-sep"></div>
   <button id="btnOpenLog" title="Open an Editor.log file (Ctrl+O)"><i class="ic ic-open"></i>Open log</button>
@@ -34,6 +36,13 @@
         <div class="sum-badges"><span class="badge plat" id="sumPlatform"></span><span class="badge" id="sumResult"></span></div>
         <div class="sum-meta" id="sumMeta"></div>
       </div>
+      <section class="card cmp" id="cmpCard" hidden>
+        <div class="card-head"><span>Compared with</span></div>
+        <div class="cmp-with" id="cmpWith"></div>
+        <div class="cmp-total" id="cmpTotal"></div>
+        <div class="hint" id="cmpCounts"></div>
+        <div class="bars" id="cmpKinds"></div>
+      </section>
       <section class="card">
         <div class="card-head"><span>By type</span><span class="hint" id="userShare"></span><button class="link" id="kindClear" hidden>Show all</button></div>
         <div class="bars kinds" id="kindBars" title="Click a type to show only that type · Ctrl+click to pick several"></div>
@@ -62,6 +71,10 @@
           <button data-v="tree">Tree</button><button data-v="sunburst">Sunburst</button><button data-v="treemap">Treemap</button>
         </div>
         <div class="crumbs" id="crumbs"></div>
+        <div class="cmp-tools" id="cmpTools" hidden>
+          <div class="seg" id="cmpSort" title="Sort the tree"><button data-s="size">By size</button><button data-s="change">By change</button></div>
+          <label class="only"><input type="checkbox" id="onlyChanged"> Only changes</label>
+        </div>
         <div class="spacer"></div>
         <div class="legend" id="legend"></div>
         <label class="only" title="Engine, scripts and native libraries that Unity counts in the build size but does not list per file"><input type="checkbox" id="showUnlisted"> Not itemized</label>

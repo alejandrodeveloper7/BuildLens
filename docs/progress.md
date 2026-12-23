@@ -1,6 +1,7 @@
 # Progress
 
-## State (v0.3.0, 2026-12-23)
+## State (v0.4.0, 2026-12-23)
+v0.4: build comparison. "vs" selector next to the build list: no comparison, previous build, or a specific build of the same game.
 v0.3: resizable tree view columns and removing builds from the history (user feedback after using 0.2 on a 4K monitor).
 v0.2: three views (Tree, Sunburst, Treemap) and a type filter, after the user found treemap navigation slow.
 v0.1 (2026-12-20): first version. Builds on GitHub Actions (Windows, MSVC). Parser tested against real Unity 6000.0.23f1 logs
@@ -23,6 +24,14 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 - Automatic release: a new version on main creates tag + GitHub Release (D-015).
 
+## Done in 0.4
+- Compare a build with the previous successful build of the same game, or one picked in the "vs" list (saved
+  as `settings.compare`; the picked id only for the session). Failed builds are never compared.
+- Tree view gets Before and Change columns, "By size / By change" sort and "Only changes" (removed files
+  stay in the tree, struck through). Assets table shows Size / Before / Change, removed files included,
+  sorted by change. Side card "Compared with": total change, counts, top type changes.
+- Picking a comparison while in Sunburst / Treemap switches to the Tree view (they show current sizes only).
+
 ## Done in 0.3
 - Tree view columns: drag the header edges to resize, double-click an edge to reset; saved in settings.
 - Trash button next to the build list: remove this build, or all failed builds of the game. Removed ids are
@@ -38,7 +47,7 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 ## Next steps
 - User's UX notes from real use (pending).
 - User test on Windows: tray, autostart, a real build while the app is hidden, project scan speed on big projects.
-- v2: compare two builds (what grew and why). History already keeps every build.
+- Comparison ideas: per-build-step duration change, export a comparison report (HTML/CSV).
 - Extensions: Addressables / AssetBundles reports; optional Unity Editor script that exports the
   BuildReport (exact compressed sizes, no log needed).
 - Possible: a "keep last N builds per game" cleanup setting.

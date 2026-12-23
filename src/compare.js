@@ -1,0 +1,76 @@
+// Build comparison. Pure: two builds in, differences out. No DOM, no Tauri, no globals.
+import { kindOf, unlistedBytes } from './assets.js';
+
+/**
+ * Per-asset differences between a base build (before) and the current build (after).
+ * @param {{assets:{size:number,path:string,kind?:string}[]}} base
+ * @param {{assets:{size:number,path:string,kind?:string}[]}} cur
+ * @returns {{path:string, kind:string, size:number, before:number, delta:number,
+ *   status:'added'|'removed'|'grown'|'shrunk'|'same'}[]} size = after (0 when removed)
+ */
+export function diffAssets(base, cur) {
+  const sum = (list) => {
+    const m = new Map();
+    for (const a of list) {
+      const e = m.get(a.path);
+      if (e) e.size += a.size; else m.set(a.path, { size: a.size, kind: a.kind || kindOf(a.path) });
+    }
+    return m;
+  };
+  const before = sum(base.assets), after = sum(cur.assets);
+  const out = [];
+  for (const [path, a] of after) {
+    const b = before.get(path);
+    out.push(entry(path, a.kind, a.size, b ? b.size : 0, b ? null : 'added'));
+  }
+  for (const [path, b] of before) if (!after.has(path)) out.push(entry(path, b.kind, 0, b.size, 'removed'));
+  return out;
+}
+
+function entry(path, kind, size, before, status) {
+  const delta = size - before;
+  return { path, kind, size, before, delta, status: status || (delta > 0 ? 'grown' : delta < 0 ? 'shrunk' : 'same') };
+}
+
+/**
+ * Totals of a comparison.
+ * @returns {{before:number, after:number, delta:number, added:number, removed:number, grown:number,
+ *   shrunk:number, byKind:Object<string,{before:number, after:number, delta:number}>}}
+ */
+export function diffSummary(base, cur, diffs) {
+  const s = { before: base.completeSize || 0, after: cur.completeSize || 0, added: 0, removed: 0, grown: 0, shrunk: 0, byKind: {} };
+  s.delta = s.after - s.before;
+  for (const d of diffs) {
+    if (d.status !== 'same') s[d.status]++;
+    const k = (s.byKind[d.kind] ||= { before: 0, after: 0, delta: 0 });
+    k.before += d.before; k.after += d.size; k.delta += d.delta;
+  }
+  const ub = unlistedBytes(base), ua = unlistedBytes(cur);
+  if (ub || ua) s.byKind.unlisted = { before: ub, after: ua, delta: ua - ub };
+  return s;
+}
+
+/**
+ * Add before / delta to every node of a tree built from diff entries (leaves carry `asset` = the diff
+ * entry). Folders get sums. With `byChange`, children are re-sorted by the size of their change.
+ * @returns {object} the same tree, mutated
+ */
+export function annotateTree(node, { byChange = false } = {}) {
+  if (!node.children) {
+    const a = node.asset;
+    node.before = a ? a.before : node.before ?? 0;
+    node.delta = a ? a.delta : node.delta ?? 0;
+    return node;
+  }
+  node.before = 0; node.delta = 0;
+  for (const c of node.children) { annotateTree(c, { byChange }); node.before += c.before; node.delta += c.delta; }
+  if (byChange) node.children.sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta) || y.size - x.size);
+  return node;
+}
+
+/** Remove unchanged files (and folders left empty) from an annotated tree. Returns a new tree. */
+export function onlyChanges(node) {
+  if (!node.children) return node.asset && node.asset.status === 'same' ? null : node;
+  const children = node.children.map(onlyChanges).filter(Boolean);
+  return children.length ? { ...node, children } : null;
+}

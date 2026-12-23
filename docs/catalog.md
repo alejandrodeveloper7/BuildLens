@@ -52,18 +52,24 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 `summarize(build)`, `mergeIndex(index, builds)` → `{index, fresh}` (skips `index.deleted`), `emptyIndex()`,
 `removeBuilds(index, ids)`, `failedBuilds(index, project)`, `MAX_DELETED`, `projects(index)`, `buildFile(id)`.
 
+## `src/compare.js` (pure) – build comparison
+`diffAssets(base, cur)` → one entry per path `{path, kind, size, before, delta, status}` (status added / removed /
+grown / shrunk / same; sizes summed per path) · `diffSummary(base, cur, diffs)` → totals, counts and `byKind` ·
+`annotateTree(node, {byChange})` adds `before` / `delta` to a `buildTree` result (optionally sorted by |delta|) ·
+`onlyChanges(node)` drops unchanged leaves and empty folders (null when nothing changed).
+
 ## `src/export.js` (pure)
 `toCSV(build, an)`, `toHTML(build, an, tree, colors)`, `assetFlags(an)` (path → flag labels, also used by the UI).
 
 ## `src/app.js` (UI) – main pieces
 `S` state · storage (`readJSON`, `writeJSON`, `loadBuild`, `addBuilds`, `saveSettings`) · log (`importFile`,
 `pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `makeTree`, `defaultExpanded`, `rebuildTree`, `toggleKind`, `projectRoot`,
-`scanProject`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
+`scanProject`, `resolveBase`) · compare (`renderBaseSelect`, `renderCompare`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
 `drawSunburst` / `drawTreemap`, `renderCrumbs`, `renderTable`, `drawRows`) · tree view (`drawTreeRows`,
-`toggleTreeRow`, `treeKey`, `pickTreeRow`, `TV_H`) · sunburst (`sunburstGeom`, `sunburstList`, `SUN_LIST_W`) · `COLS` table column specs per tab · `selectAsset` · deleting (`openDelete`, `deleteBuilds`) · tree columns (`TV_COLS`, `TV_MIN`, `applyTreeCols`,
+`toggleTreeRow`, `treeKey`, `pickTreeRow`, `TV_H`) · sunburst (`sunburstGeom`, `sunburstList`, `SUN_LIST_W`) · `COLS` table column specs per tab · `selectAsset` · deleting (`openDelete`, `deleteBuilds`) · tree columns (`TV_DEF` keyed specs, `treeWidths` with 0.3 array migration, `treeCols`, `applyTreeCols` builds `#tvHead`,
 `wireTreeCols`) · `doExport` · `toast`, `status`.
 UI patterns: `.card`, `.bar` (label + value + track; `.bars.kinds` = clickable filter), `.check`, `button.link`,
-tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-tw` chevron, `.tv-bar`), `.ic-trash`, `.seg`, `.tabs`, virtualized table
+tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-tw` chevron, `.tv-bar`), `.ic-trash`, `.seg`, change values (`.d-up` red, `.d-down` green, `.d-same`, `.d-new` / `.d-gone` badges, `.tv-row.gone`), `.cmp-tools`, `.tabs`, virtualized table
 (`.thead` / `.tbody` / `.trow`, `ROW_H`), `.modal-back` + `.modal`, `.toast`, `.tip`.
 
 ## Rust commands (`src-tauri/src/main.rs`)
@@ -82,6 +88,6 @@ tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-t
 Internal: `open_shared`, `stat_of`, `resolve_data_dir`, `single_instance`, `start_watcher`, `show_main`, `reg`.
 
 ## Tests
-`tests/report.test.mjs` (parser), `tests/assets.test.mjs` (analysis, treemap, history, export).
+`tests/report.test.mjs` (parser), `tests/assets.test.mjs` (analysis, treemap, history, export), `tests/compare.test.mjs` (build comparison on the Windows fixture and a modified copy).
 Fixtures: `tests/fixtures/windows-6000.0.log` (Windows build, 3661 assets), `tests/fixtures/android-two-editors.log`
 (two Editors, 2 failed + 1 successful Android build).
