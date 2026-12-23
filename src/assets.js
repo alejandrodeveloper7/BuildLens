@@ -120,6 +120,37 @@ function finalize(node) {
   return node.size;
 }
 
+/**
+ * Keep only assets of the given kinds. An empty set means "all kinds".
+ * @param {object[]} assets classified assets
+ * @param {Set<string>} kinds
+ */
+export function filterByKinds(assets, kinds) {
+  return kinds && kinds.size ? assets.filter((a) => kinds.has(a.kind)) : assets;
+}
+
+/**
+ * Visible rows of an expandable tree (tree view), largest first at every level.
+ * @param {object} root tree from buildTree
+ * @param {Set<string>} expanded keys of open folders (key = names from the root joined by "/")
+ * @returns {{node:object, key:string, depth:number, parent:object, open:boolean}[]}
+ */
+export function flattenTree(root, expanded) {
+  const out = [];
+  (function walk(n, prefix, depth) {
+    for (const c of n.children || []) {
+      const key = prefix ? `${prefix}/${c.name}` : c.name;
+      const open = !!c.children && expanded.has(key);
+      out.push({ node: c, key, depth, parent: n, open });
+      if (open) walk(c, key, depth + 1);
+    }
+  })(root, '', 0);
+  return out;
+}
+
+/** Number of files under a node (1 for a file). */
+export function countFiles(n) { return n.children ? n.children.reduce((s, c) => s + countFiles(c), 0) : 1; }
+
 /** Follow names from the root; returns the nodes along the way (root first). */
 export function nodePath(root, names) {
   const out = [root];

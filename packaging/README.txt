@@ -17,8 +17,12 @@ How it works
 - Leave it running: closing the window keeps it in the tray (notification area), still watching the log.
   New builds appear on their own. Right-click the tray icon > Quit to close it for real.
   Settings (gear): turn that off, or start BuildLens with Windows.
-- Treemap: click a folder to zoom in, right-click or Backspace to go back. Folders / Types switches
-  the grouping. "Not itemized" adds what Unity counts but does not list (engine, code, native libraries).
+- Views: Tree (default, like WizTree: arrows move, Right/Left open and close, Enter toggles),
+  Sunburst and Treemap (click to zoom in, right-click, Backspace or the center to go back).
+  Folders / Types switches the grouping. "Not itemized" adds what Unity counts but does not list
+  (engine, code, native libraries).
+- Click a type in "By type" to show only that type everywhere; Ctrl+click picks several, click again
+  or "Show all" to clear.
 - Checks: heavy textures (uncompressed or larger than 2048 px in the build) and duplicate files.
   They read the project's .meta files and images, so the project folder must exist on this PC.
   BuildLens finds it from the log; if it moved, use "Project folder".

@@ -1,7 +1,8 @@
 # Progress
 
-## State (v0.1.0, 2026-12-20)
-First version. Builds on GitHub Actions (Windows, MSVC). Parser tested against real Unity 6000.0.23f1 logs
+## State (v0.2.0, 2026-12-23)
+v0.2: three views (Tree, Sunburst, Treemap) and a type filter, after the user found treemap navigation slow.
+v0.1 (2026-12-20): first version. Builds on GitHub Actions (Windows, MSVC). Parser tested against real Unity 6000.0.23f1 logs
 (Windows and Android, including a log written by two Editors at once and two failed builds).
 UI checked in Chromium with a mocked Tauri backend, those two logs and a fake project folder. Not yet run on Windows by the user.
 
@@ -21,7 +22,15 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 - Automatic release: a new version on main creates tag + GitHub Release (D-015).
 
+## Done in 0.2
+- View selector Tree / Sunburst / Treemap (saved). Tree is the default: WizTree-like expandable list, largest
+  first, share-of-folder bar, size, files, share of build; arrows / Enter / double-click; virtualized.
+- Sunburst: rings per folder level, click to zoom, center to go back, list of the first ring on the right.
+- Type filter: click a type in "By type" (Ctrl+click for several, "Show all" to clear). Filters the three views,
+  the table and the tab counts.
+
 ## Next steps
+- User's UX notes from real use (pending).
 - User test on Windows: tray, autostart, a real build while the app is hidden, project scan speed on big projects.
 - v2: compare two builds (what grew and why). History already keeps every build.
 - Extensions: Addressables / AssetBundles reports; optional Unity Editor script that exports the
