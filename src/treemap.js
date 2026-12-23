@@ -1,5 +1,5 @@
-// Squarified treemap layout. Pure: sizes and a rectangle in, rectangles out.
-// Bruls, Huizing, van Wijk (2000): fill rows so each rectangle stays close to a square.
+// Treemap (squarified) and sunburst layouts. Pure: sizes and a shape in, geometry out.
+// Squarified: Bruls, Huizing, van Wijk (2000), fill rows so each rectangle stays close to a square.
 
 /**
  * @param {{size:number}[]} items sorted by size, largest first
@@ -98,3 +98,39 @@ export function treemapSVG(node, colors, fmt, width = 1200, height = 640) {
   return parts.join('');
 }
 function clip(s, n) { n = Math.floor(n); return s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s; }
+
+/**
+ * Sunburst layout: the node is the center, each ring one level deeper. Angles in radians,
+ * starting at the top (-π/2) and going clockwise, largest first.
+ * @returns {{a0:number,a1:number,depth:number,node:object,trail:string[]}[]} depth starts at 1
+ */
+export function sunburstLayout(node, { depth = 5, minAngle = 0.004 } = {}) {
+  const out = [];
+  (function walk(n, a0, a1, d, trail) {
+    if (!n.size) return;
+    let a = a0;
+    for (const c of n.children || []) {
+      const span = ((a1 - a0) * c.size) / n.size;
+      if (span >= minAngle) {
+        const t = [...trail, c.name];
+        out.push({ a0: a, a1: a + span, depth: d, node: c, trail: t });
+        if (c.children && d < depth) walk(c, a, a + span, d + 1, t);
+      }
+      a += span;
+    }
+  })(node, -Math.PI / 2, (3 * Math.PI) / 2, 1, []);
+  return out;
+}
+
+/**
+ * Arc under a point. Rings: depth d spans radius [r0 + (d-1)·ring, r0 + d·ring].
+ * @returns {object|null|'center'} the arc, 'center' inside r0, or null
+ */
+export function sunburstHit(arcs, dx, dy, r0, ring) {
+  const r = Math.hypot(dx, dy);
+  if (r < r0) return 'center';
+  const d = Math.floor((r - r0) / ring) + 1;
+  let a = Math.atan2(dy, dx);
+  if (a < -Math.PI / 2) a += 2 * Math.PI;
+  return arcs.find((c) => c.depth === d && a >= c.a0 && a < c.a1) || null;
+}

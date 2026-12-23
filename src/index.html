@@ -34,8 +34,8 @@
         <div class="sum-meta" id="sumMeta"></div>
       </div>
       <section class="card">
-        <div class="card-head"><span>By type</span><span class="hint" id="userShare"></span></div>
-        <div class="bars" id="kindBars"></div>
+        <div class="card-head"><span>By type</span><span class="hint" id="userShare"></span><button class="link" id="kindClear" hidden>Show all</button></div>
+        <div class="bars kinds" id="kindBars" title="Click a type to show only that type · Ctrl+click to pick several"></div>
       </section>
       <section class="card">
         <div class="card-head"><span>Checks</span><span class="hint" id="scanState"></span></div>
@@ -57,6 +57,9 @@
   <section class="center">
     <div class="map-wrap">
       <div class="map-head">
+        <div class="seg" id="viewSeg" title="View">
+          <button data-v="tree">Tree</button><button data-v="sunburst">Sunburst</button><button data-v="treemap">Treemap</button>
+        </div>
         <div class="crumbs" id="crumbs"></div>
         <div class="spacer"></div>
         <div class="legend" id="legend"></div>
@@ -67,6 +70,10 @@
       </div>
       <div class="map" id="map">
         <canvas id="mapCanvas"></canvas>
+        <div class="tree-view" id="treeView" tabindex="0" hidden>
+          <div class="tv-head"><span>Name</span><span>Share of folder</span><span class="n">Size</span><span class="n">Files</span><span class="n">Of build</span></div>
+          <div class="tv-body" id="tvBody"><div class="tsize" id="tvSize"></div><div class="trows" id="tvRows"></div></div>
+        </div>
         <div class="map-empty" id="mapEmpty" hidden></div>
         <div class="tip" id="tip" hidden></div>
       </div>

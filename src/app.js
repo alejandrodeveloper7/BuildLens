@@ -3,7 +3,7 @@
 import * as R from './report.js';
 import * as A from './assets.js';
 import * as H from './history.js';
-import { layoutTree, hitTest } from './treemap.js';
+import { layoutTree, hitTest, sunburstLayout, sunburstHit } from './treemap.js';
 import { toCSV, toHTML, assetFlags } from './export.js';
 
 const T = window.__TAURI__;
@@ -16,15 +16,18 @@ const ROW_H = 26;
 const S = {
   dataDir: '',
   logs: { current: '', previous: '' },
-  settings: { closeToTray: true, roots: {}, groupBy: 'folder', split: 0.56, showUnlisted: false },
+  settings: { closeToTray: true, roots: {}, groupBy: 'folder', split: 0.56, showUnlisted: false, view: 'tree' },
   index: H.emptyIndex(),
   cache: new Map(),       // build id → parsed build (from disk)
   project: null,          // project key shown
   build: null,            // selected build
   an: null,               // analysis of the selected build (see analyze)
   token: 0,               // invalidates a running project scan when the build changes
-  mapPath: [],            // treemap drill-down (child names from the root)
-  cells: [], hover: null,
+  mapPath: [],            // treemap / sunburst zoom (child names from the root)
+  cells: [], hover: null, // treemap cells or sunburst arcs, and the one under the mouse
+  kinds: new Set(),       // type filter from "By type" (empty = all)
+  expanded: new Set(),    // tree view: open folder keys
+  treeRows: [], treeSel: null,
   tab: 'assets', filter: '', onlyFlagged: true,
   sort: { assets: ['size', -1], textures: ['size', -1], duplicates: ['wasted', -1], steps: ['order', 1], errors: ['order', 1] },
   rows: [], selPath: null,
@@ -134,8 +137,9 @@ async function selectBuild(id) {
   if (!b) { toast('That build is missing from the history folder.', true); return; }
   S.build = b;
   S.project = R.projectKey(b.projectPath);
-  S.mapPath = []; S.selPath = null; S.hover = null;
+  S.mapPath = []; S.selPath = null; S.hover = null; S.treeSel = null;
   S.an = analyze(b);
+  S.expanded = defaultExpanded(S.an.tree);
   if (!b.assets.length && b.result !== 'Success' && b.errors.length) S.tab = 'errors';
   else if (S.tab === 'errors' && !b.errors.length) S.tab = 'assets';
   renderAll();
@@ -147,18 +151,47 @@ function analyze(build) {
   const b = { ...build, assets };
   return {
     build: b, assets,
-    tree: A.buildTree(assets, S.settings.groupBy, S.settings.showUnlisted ? A.unlistedBytes(b) : 0),
+    tree: makeTree(assets, b),
     textures: A.analyzeTextures(assets, build.platform),
     duplicates: A.duplicateCandidates(assets),
     scan: { state: 'idle' },
   };
 }
 
+/** Tree for the views: type filter applied; "Not itemized" when enabled or picked in the filter. */
+function makeTree(assets, build) {
+  const k = S.kinds;
+  const unlisted = (k.size ? k.has('unlisted') : S.settings.showUnlisted) ? A.unlistedBytes(build) : 0;
+  return A.buildTree(A.filterByKinds(assets, k), S.settings.groupBy, unlisted);
+}
+
+/** Open the biggest folder chain two levels deep, so the tree view starts somewhere useful. */
+function defaultExpanded(tree) {
+  const set = new Set();
+  let n = tree, key = '';
+  for (let i = 0; i < 2; i++) {
+    const c = n.children?.find((x) => x.children);
+    if (!c) break;
+    key = key ? `${key}/${c.name}` : c.name;
+    set.add(key); n = c;
+  }
+  return set;
+}
+
 function rebuildTree() {
   if (!S.an) return;
-  S.an.tree = A.buildTree(S.an.assets, S.settings.groupBy, S.settings.showUnlisted ? A.unlistedBytes(S.an.build) : 0);
-  S.mapPath = [];
+  S.an.tree = makeTree(S.an.assets, S.an.build);
+  S.mapPath = []; S.hover = null;
   renderMap(); renderCrumbs();
+}
+
+/** Type filter: click = only this type (again = all), Ctrl+click = add/remove. */
+function toggleKind(kind, multi) {
+  const k = S.kinds;
+  if (multi) { if (k.has(kind)) k.delete(kind); else k.add(kind); }
+  else if (k.size === 1 && k.has(kind)) k.clear();
+  else { k.clear(); k.add(kind); }
+  rebuildTree(); renderSide(); renderTable();
 }
 
 async function projectRoot(build) {
@@ -249,9 +282,12 @@ function renderSide() {
   const kinds = A.sizeByKind(an.build);
   const total = b.completeSize || Object.values(kinds).reduce((s, v) => s + v, 0);
   const max = Math.max(1, ...Object.values(kinds));
-  $('userShare').textContent = b.totalUser ? `your assets: ${A.fmtBytes(b.totalUser)}` : '';
+  const filtered = S.kinds.size > 0;
+  $('userShare').textContent = filtered ? '' : b.totalUser ? `your assets: ${A.fmtBytes(b.totalUser)}` : '';
+  $('kindClear').hidden = !filtered;
+  $('kindBars').classList.toggle('filtered', filtered);
   $('kindBars').innerHTML = A.KINDS.filter(([k]) => kinds[k]).sort((x, y) => kinds[y[0]] - kinds[x[0]]).map(([k, label]) => `
-    <div class="bar" title="${esc(label)}: ${A.fmtBytes(kinds[k])} (${A.fmtPct(kinds[k], total)} of the build)">
+    <div class="bar${S.kinds.has(k) ? ' on' : ''}" data-kind="${k}" title="${esc(label)}: ${A.fmtBytes(kinds[k])} (${A.fmtPct(kinds[k], total)} of the build)">
       <span class="lab"><i class="sw" style="background:${KIND_COLORS[k]}"></i>${esc(label)}</span>
       <span class="val">${A.fmtBytes(kinds[k])} · ${A.fmtPct(kinds[k], total)}</span>
       <span class="track"><span class="fill" style="width:${(100 * kinds[k]) / max}%;background:${KIND_COLORS[k]}"></span></span>
@@ -301,8 +337,9 @@ function currentNode() {
 
 function renderCrumbs() {
   const c = $('crumbs');
-  if (!S.an) { c.innerHTML = ''; return; }
-  const nodes = A.nodePath(S.an.tree, S.mapPath);
+  for (const x of document.querySelectorAll('#viewSeg button')) x.classList.toggle('on', x.dataset.v === S.settings.view);
+  if (!S.an) { c.innerHTML = ''; $('legend').innerHTML = ''; return; }
+  const nodes = S.settings.view === 'tree' ? [] : A.nodePath(S.an.tree, S.mapPath);
   c.innerHTML = nodes.map((n, i) => `${i ? '<span class="sep">›</span>' : ''}<button data-depth="${i}" title="${esc(A.fmtBytes(n.size))}">${esc(i ? n.name : 'Build')}</button>`).join('');
   $('legend').innerHTML = A.KINDS.filter(([k]) => S.an.tree.children.some(function has(n) { return n.kind === k || n.children?.some(has); }))
     .slice(0, 8).map(([k, l]) => `<span><i class="sw" style="background:${KIND_COLORS[k]}"></i>${esc(l)}</span>`).join('');
@@ -317,6 +354,9 @@ function renderMap() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
   S.cells = [];
+  const isTree = S.settings.view === 'tree';
+  $('treeView').hidden = !isTree || !S.an || !S.an.tree.children.length;
+  cv.hidden = isTree;
   const empty = $('mapEmpty');
   if (!S.build) {
     empty.hidden = false;
@@ -330,7 +370,18 @@ function renderMap() {
       : `<h2>This build failed</h2><p>Unity only writes the size report for builds that finish. See the Errors tab for what went wrong.</p>`;
     return;
   }
+  if (!S.an.tree.children.length) {
+    empty.hidden = false;
+    empty.innerHTML = `<h2>Nothing of this type</h2><p>This build has no assets of the selected type. Click it again in “By type” to show everything.</p>`;
+    return;
+  }
   empty.hidden = true;
+  if (S.settings.view === 'tree') return renderTreeView();
+  if (S.settings.view === 'sunburst') return drawSunburst(g, w, h);
+  drawTreemap(g, w, h);
+}
+
+function drawTreemap(g, w, h) {
   const node = currentNode();
   const flags = assetFlags(S.an);
   S.cells = layoutTree(node, { x: 0, y: 0, w, h }, { depth: 4, header: 18, pad: 2, minSide: 22 });
@@ -367,6 +418,182 @@ function renderMap() {
   if (S.hover) mark(S.hover, 'rgba(255,255,255,.75)');
 }
 
+// ---------------- sunburst ----------------
+const SUN_LIST_W = 300;
+function sunburstGeom(w, h) {
+  const R = Math.max(40, Math.min(w, h) / 2 - 8);
+  const r0 = R * 0.22;
+  const depth = Math.max(1, ...S.cells.map((c) => c.depth));
+  const list = w >= 2 * R + SUN_LIST_W + 60;      // room for the list of the first ring on the right
+  const cx = list ? Math.max(R + 20, (w - SUN_LIST_W) / 2) : w / 2;
+  return { cx, cy: h / 2, R, r0, ring: (R - r0) / depth, list, lx: cx + R + 40 };
+}
+
+/** The list next to the sunburst: biggest items of the first ring. Returns [{c, y}] rows. */
+function sunburstList(h) {
+  const rows = S.cells.filter((c) => c.depth === 1).slice(0, Math.max(1, Math.floor((h - 40) / 22)));
+  const top = Math.max(12, h / 2 - (rows.length * 22) / 2);
+  return rows.map((c, i) => ({ c, y: top + i * 22 }));
+}
+
+function drawSunburst(g, w, h) {
+  const node = currentNode();
+  S.cells = sunburstLayout(node, { depth: 5, minAngle: 0.003 });
+  const { cx, cy, r0, ring } = sunburstGeom(w, h);
+  const flags = assetFlags(S.an);
+  const arcPath = (c, inset = 0) => {
+    const ri = r0 + (c.depth - 1) * ring + inset, ro = r0 + c.depth * ring - inset;
+    g.beginPath(); g.arc(cx, cy, ro, c.a0, c.a1); g.arc(cx, cy, ri, c.a1, c.a0, true); g.closePath();
+  };
+  const sib = new Map();   // alternate lightness between neighbours so same-kind slices stay apart
+  for (const c of S.cells) {
+    const col = KIND_COLORS[c.node.kind] || KIND_COLORS.other;
+    const k = sib.get(c.depth) || 0; sib.set(c.depth, k + 1);
+    arcPath(c);
+    g.fillStyle = shade(col, (c.node.children ? -0.3 + 0.08 * Math.min(3, c.depth - 1) : 0.04 * (c.depth - 1)) + (k % 2 ? 0.1 : -0.04));
+    g.fill();
+    g.strokeStyle = '#0e0f13'; g.lineWidth = 1; g.stroke();
+    if (c.node.asset && flags.has(c.node.asset.path) && (c.a1 - c.a0) * (r0 + c.depth * ring) > 6) {
+      arcPath(c, 1.5); g.strokeStyle = 'rgba(255,184,107,.95)'; g.lineWidth = 2; g.stroke();
+    }
+  }
+  // Labels along the radius, where they fit.
+  g.textBaseline = 'middle';
+  g.font = '10.5px "Segoe UI", system-ui, sans-serif';
+  for (const c of S.cells) {
+    const mid = (c.a0 + c.a1) / 2, rm = r0 + (c.depth - 0.5) * ring;
+    if ((c.a1 - c.a0) * rm < 13 || ring < 22) continue;
+    const txt = clipText(g, c.node.name, ring - 10);
+    if (txt.length < Math.min(7, c.node.name.length)) continue;   // a label cut to "Te…" helps nobody
+    g.save();
+    g.translate(cx + Math.cos(mid) * rm, cy + Math.sin(mid) * rm);
+    const flip = mid > Math.PI / 2 && mid < (3 * Math.PI) / 2;
+    g.rotate(flip ? mid + Math.PI : mid);
+    g.textAlign = 'center';
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    g.fillText(txt, 0, 0);
+    g.restore();
+  }
+  // Center: the folder being shown.
+  g.beginPath(); g.arc(cx, cy, r0 - 2, 0, Math.PI * 2);
+  g.fillStyle = S.hover === 'center' && S.mapPath.length ? '#262a35' : '#1c1f27'; g.fill();
+  g.textAlign = 'center'; g.fillStyle = '#e7e8ec';
+  g.font = '600 13px "Segoe UI", system-ui, sans-serif';
+  g.fillText(clipText(g, S.mapPath.length ? node.name : 'Build', r0 * 1.7), cx, cy - 9);
+  g.font = '12px "Segoe UI", system-ui, sans-serif'; g.fillStyle = '#9a9eab';
+  g.fillText(A.fmtBytes(node.size), cx, cy + 9);
+  if (S.mapPath.length) { g.fillStyle = '#6c7080'; g.font = '11px "Segoe UI", system-ui, sans-serif'; g.fillText('click to go back', cx, cy + 26); }
+  g.textAlign = 'left';
+  const geo = sunburstGeom(w, h);
+  if (geo.list) {
+    const total = node.size || 1;
+    for (const { c, y } of sunburstList(h)) {
+      const hov = !!S.hover?.trail && S.hover.trail.join('/') === c.trail.join('/');
+      if (hov) { g.fillStyle = '#20232b'; g.fillRect(geo.lx - 8, y - 11, SUN_LIST_W, 22); }
+      g.fillStyle = KIND_COLORS[c.node.kind] || KIND_COLORS.other; g.fillRect(geo.lx, y - 5, 10, 10);
+      g.font = '12px "Segoe UI", system-ui, sans-serif'; g.fillStyle = hov ? '#ffffff' : '#e7e8ec';
+      g.fillText(clipText(g, c.node.name, SUN_LIST_W - 130), geo.lx + 18, y);
+      g.textAlign = 'right'; g.fillStyle = '#9a9eab';
+      g.fillText(`${A.fmtBytes(c.node.size)} · ${A.fmtPct(c.node.size, total)}`, geo.lx + SUN_LIST_W - 16, y);
+      g.textAlign = 'left';
+    }
+  }
+  const mark = (c, color) => { if (!c || c === 'center') return; arcPath(c, 1); g.strokeStyle = color; g.lineWidth = 2; g.stroke(); };
+  if (S.selPath) mark(S.cells.find((k) => k.node.asset?.path === S.selPath), '#ffffff');
+  mark(S.hover, 'rgba(255,255,255,.8)');
+}
+
+// ---------------- tree view (WizTree-like) ----------------
+const TV_H = 26;
+function renderTreeView() {
+  S.treeRows = A.flattenTree(S.an.tree, S.expanded);
+  if (S.treeSel && !S.treeRows.some((r) => r.key === S.treeSel)) S.treeSel = null;
+  $('tvSize').style.height = `${S.treeRows.length * TV_H}px`;
+  drawTreeRows();
+}
+
+function drawTreeRows() {
+  if ($('treeView').hidden || !S.an) return;
+  const body = $('tvBody');
+  const first = Math.max(0, Math.floor(body.scrollTop / TV_H) - 5);
+  const last = Math.min(S.treeRows.length, first + Math.ceil(body.clientHeight / TV_H) + 12);
+  const total = S.build.completeSize || S.an.tree.size;
+  const flags = assetFlags(S.an);
+  let html = '';
+  for (let i = first; i < last; i++) {
+    const r = S.treeRows[i], n = r.node;
+    const share = r.parent.size ? n.size / r.parent.size : 0;
+    const col = KIND_COLORS[n.kind] || KIND_COLORS.other;
+    const f = n.asset && flags.get(n.asset.path);
+    const sel = r.key === S.treeSel || (n.asset && n.asset.path === S.selPath);
+    html += `<div class="tv-row${r.open ? ' open' : ''}${sel ? ' sel' : ''}" data-i="${i}">`
+      + `<span class="tv-name" style="padding-left:${r.depth * 18}px"><i class="tv-tw${n.children ? ' has' : ''}"></i>`
+      + `<i class="sw" style="background:${col}"></i><span class="nm" title="${esc(n.asset ? n.asset.path : r.key)}">${esc(n.name)}</span>`
+      + (f ? `<span class="flag" title="${esc(f.join(' · '))}">● ${esc(f[0])}</span>` : '') + '</span>'
+      + `<span class="tv-bar"><i style="width:${(100 * share).toFixed(2)}%;background:${col}"></i><b>${(100 * share).toFixed(1)}%</b></span>`
+      + `<span class="n">${A.fmtBytes(n.size)}</span><span class="n">${n.children ? A.countFiles(n).toLocaleString('en-US') : ''}</span>`
+      + `<span class="n">${A.fmtPct(n.size, total)}</span></div>`;
+  }
+  $('tvRows').style.top = `${first * TV_H}px`;
+  $('tvRows').innerHTML = html;
+}
+
+function toggleTreeRow(r, open = !r.open) {
+  if (!r.node.children) return;
+  if (open) S.expanded.add(r.key); else S.expanded.delete(r.key);
+  renderTreeView();
+}
+
+function scrollTreeTo(i) {
+  const body = $('tvBody');
+  const y = i * TV_H;
+  if (y < body.scrollTop) body.scrollTop = y;
+  else if (y + TV_H > body.scrollTop + body.clientHeight) body.scrollTop = y + TV_H - body.clientHeight;
+}
+
+/** Keyboard in the tree view: arrows move / open / close, Enter or Space toggles. */
+function treeKey(e) {
+  const rows = S.treeRows;
+  if (!rows.length) return;
+  const i = rows.findIndex((r) => r.key === S.treeSel);
+  const r = rows[i];
+  const go = (j) => { j = Math.max(0, Math.min(rows.length - 1, j)); S.treeSel = rows[j].key; scrollTreeTo(j); pickTreeRow(rows[j]); drawTreeRows(); };
+  const page = Math.max(1, Math.floor($('tvBody').clientHeight / TV_H) - 1);
+  switch (e.key) {
+    case 'ArrowDown': go(i + 1); break;
+    case 'ArrowUp': go(i < 0 ? 0 : i - 1); break;
+    case 'PageDown': go(i + page); break;
+    case 'PageUp': go(i - page); break;
+    case 'Home': go(0); break;
+    case 'End': go(rows.length - 1); break;
+    case 'ArrowRight':
+      if (!r) go(0);
+      else if (r.node.children && !r.open) toggleTreeRow(r, true);
+      else if (r.open) go(i + 1);
+      break;
+    case 'ArrowLeft':
+      if (!r) break;
+      if (r.open) toggleTreeRow(r, false);
+      else { const p = r.key.lastIndexOf('/'); if (p > 0) go(rows.findIndex((x) => x.key === r.key.slice(0, p))); }
+      break;
+    case 'Enter': case ' ': if (r) toggleTreeRow(r); break;
+    default: return;
+  }
+  e.preventDefault();
+}
+
+/** A file picked in the tree view is also selected in the table. */
+function pickTreeRow(r) {
+  if (!r.node.asset) return;
+  S.selPath = r.node.asset.path;
+  if (S.tab === 'assets') {
+    const i = S.rows.findIndex((x) => x.path === S.selPath);
+    const b = $('tbody');
+    if (i >= 0 && (i * ROW_H < b.scrollTop || i * ROW_H > b.scrollTop + b.clientHeight - ROW_H)) b.scrollTop = Math.max(0, i * ROW_H - b.clientHeight / 2);
+  }
+  drawRows();
+}
+
 function label(g, name, extra, x, y, max) {
   if (max < 10) return;
   const s = extra ? `${name}  ·  ${extra}` : name;
@@ -386,15 +613,21 @@ function shade(hex, amt) {
 
 function cellAt(ev) {
   const r = $('mapCanvas').getBoundingClientRect();
-  const c = hitTest(S.cells, ev.clientX - r.left, ev.clientY - r.top);
-  if (!c) return null;
-  // A folder drawn too small to show its children acts like a leaf (zoom into it on click).
-  return c;
+  const x = ev.clientX - r.left, y = ev.clientY - r.top;
+  if (S.settings.view === 'sunburst') {
+    const geo = sunburstGeom(r.width, r.height);
+    if (geo.list && x >= geo.lx - 8) {
+      const row = sunburstList(r.height).find((it) => Math.abs(it.y - y) <= 11 && x <= geo.lx + SUN_LIST_W);
+      return row ? row.c : null;
+    }
+    return sunburstHit(S.cells, x - geo.cx, y - geo.cy, geo.r0, geo.ring);
+  }
+  return hitTest(S.cells, x, y);
 }
 
 function showTip(ev, c) {
   const tip = $('tip');
-  if (!c) { tip.hidden = true; return; }
+  if (!c || c === 'center') { tip.hidden = true; return; }
   const n = c.node, total = S.build.completeSize || S.an.tree.size;
   const path = n.asset ? n.asset.path : [...S.mapPath, ...c.trail].join('/');
   const flags = n.asset ? assetFlags(S.an).get(n.asset.path) : null;
@@ -452,17 +685,18 @@ function tableRows() {
   if (!an) return [];
   const q = S.filter.trim().toLowerCase();
   const match = (p) => !q || p.toLowerCase().includes(q);
+  const kindOk = (a) => !S.kinds.size || S.kinds.has(a.kind);
   const [sk, sd] = S.sort[S.tab];
   const col = COLS[S.tab].find((c) => c.k === sk) || COLS[S.tab][0];
   const by = (x, y) => { const a = col.v(x), c = col.v(y); return (a < c ? -1 : a > c ? 1 : 0) * sd; };
   if (S.tab === 'assets') {
     const flags = assetFlags(an);
-    return an.assets.filter((a) => match(a.path)).map((a) => ({ ...a, _flags: (flags.get(a.path) || []).join(' · ') })).sort(by);
+    return an.assets.filter((a) => kindOk(a) && match(a.path)).map((a) => ({ ...a, _flags: (flags.get(a.path) || []).join(' · ') })).sort(by);
   }
-  if (S.tab === 'textures') return an.textures.filter((t) => (!S.onlyFlagged || t.flagged) && match(t.asset.path)).sort(by);
+  if (S.tab === 'textures') return an.textures.filter((t) => kindOk(t.asset) && (!S.onlyFlagged || t.flagged) && match(t.asset.path)).sort(by);
   if (S.tab === 'duplicates') {
     const out = [];
-    const groups = an.duplicates.filter((d) => d.assets.some((a) => match(a.path))).slice().sort((x, y) => (x[sk] - y[sk] || 0) * sd || y.wasted - x.wasted);
+    const groups = an.duplicates.filter((d) => d.assets.some((a) => kindOk(a) && match(a.path))).slice().sort((x, y) => (x[sk] - y[sk] || 0) * sd || y.wasted - x.wasted);
     for (const d of groups) {
       out.push({ grp: 1, wasted: d.wasted, size: d.size, path: `${d.assets.length} copies${d.confirmed ? ' · identical content' : ' · same name and size (not verified)'}` });
       for (const a of d.assets) out.push({ wasted: d.wasted, size: a.size, path: a.path, asset: a });
@@ -479,9 +713,10 @@ function tableRows() {
 function renderTable() {
   for (const btn of document.querySelectorAll('.tabs button[data-tab]')) btn.classList.toggle('on', btn.dataset.tab === S.tab);
   const an = S.an;
-  $('cntAssets').textContent = an ? an.assets.length : 0;
-  $('cntTextures').textContent = an ? an.textures.filter((t) => t.flagged).length : 0;
-  $('cntDuplicates').textContent = an ? an.duplicates.length : 0;
+  const kindOk = (a) => !S.kinds.size || S.kinds.has(a.kind);
+  $('cntAssets').textContent = an ? A.filterByKinds(an.assets, S.kinds).length : 0;
+  $('cntTextures').textContent = an ? an.textures.filter((t) => t.flagged && kindOk(t.asset)).length : 0;
+  $('cntDuplicates').textContent = an ? an.duplicates.filter((d) => d.assets.some(kindOk)).length : 0;
   $('cntErrors').textContent = S.build ? S.build.errors.length : 0;
   $('onlyWrap').hidden = S.tab !== 'textures';
   const cols = COLS[S.tab];
@@ -527,8 +762,16 @@ function selectAsset(path, { scroll = true } = {}) {
   S.selPath = path;
   // Zoom the treemap to the folder that holds the asset.
   const trail = findTrail(S.an.tree, path);
-  if (trail) { S.mapPath = trail.slice(0, -1); }
-  renderCrumbs(); renderMap();
+  if (trail && S.settings.view === 'tree') {
+    for (let i = 1; i < trail.length; i++) S.expanded.add(trail.slice(0, i).join('/'));
+    S.treeSel = trail.join('/');
+    renderMap();
+    const i = S.treeRows.findIndex((r) => r.key === S.treeSel);
+    if (i >= 0) { $('tvBody').scrollTop = Math.max(0, i * TV_H - $('tvBody').clientHeight / 2); drawTreeRows(); }
+  } else {
+    if (trail) S.mapPath = trail.slice(0, -1);
+    renderCrumbs(); renderMap();
+  }
   if (scroll && S.tab === 'assets') {
     const i = S.rows.findIndex((r) => r.path === path);
     if (i >= 0) $('tbody').scrollTop = Math.max(0, i * ROW_H - $('tbody').clientHeight / 2);
@@ -578,6 +821,27 @@ function wire() {
     try { await inv('set_autostart', { enabled: $('setAutostart').checked }); }
     catch (e) { toast(String(e), true); $('setAutostart').checked = await inv('get_autostart'); }
   };
+  for (const btn of document.querySelectorAll('#viewSeg button')) btn.onclick = () => {
+    S.settings.view = btn.dataset.v; saveSettings();
+    S.hover = null; $('tip').hidden = true;
+    renderCrumbs(); renderMap();
+    if (S.settings.view === 'tree') $('treeView').focus();
+  };
+  $('kindBars').onclick = (e) => { const k = e.target.closest('.bar')?.dataset.kind; if (k) toggleKind(k, e.ctrlKey || e.metaKey); };
+  $('kindClear').onclick = () => { S.kinds.clear(); rebuildTree(); renderSide(); renderTable(); };
+  $('tvBody').addEventListener('scroll', drawTreeRows, { passive: true });
+  $('tvRows').onclick = (e) => {
+    const el = e.target.closest('.tv-row'); if (!el) return;
+    const r = S.treeRows[+el.dataset.i];
+    S.treeSel = r.key;
+    if (e.target.closest('.tv-tw')) toggleTreeRow(r);
+    else { pickTreeRow(r); drawTreeRows(); }
+  };
+  $('tvRows').ondblclick = (e) => {
+    const el = e.target.closest('.tv-row'); if (!el || e.target.closest('.tv-tw')) return;
+    toggleTreeRow(S.treeRows[+el.dataset.i]);
+  };
+  $('treeView').addEventListener('keydown', treeKey);
   for (const btn of document.querySelectorAll('#groupSeg button')) btn.onclick = () => {
     S.settings.groupBy = btn.dataset.g; saveSettings();
     for (const x of document.querySelectorAll('#groupSeg button')) x.classList.toggle('on', x === btn);
@@ -615,7 +879,8 @@ function wire() {
   cv.onmouseleave = () => { S.hover = null; $('tip').hidden = true; renderMap(); };
   cv.onclick = (e) => {
     const c = cellAt(e); if (!c) return;
-    if (c.folder) { S.mapPath = [...S.mapPath, ...c.trail]; S.hover = null; $('tip').hidden = true; renderCrumbs(); renderMap(); }
+    if (c === 'center') { mapUp(); return; }
+    if (c.node.children) { S.mapPath = [...S.mapPath, ...c.trail]; S.hover = null; $('tip').hidden = true; renderCrumbs(); renderMap(); }
     else if (c.node.asset) {
       S.tab = 'assets'; S.filter = ''; $('filter').value = '';
       renderTable(); selectAsset(c.node.asset.path);
@@ -637,6 +902,7 @@ function wire() {
 
   new ResizeObserver(() => { renderMap(); drawRows(); }).observe($('map'));
   new ResizeObserver(() => drawRows()).observe($('tbody'));
+  new ResizeObserver(() => drawTreeRows()).observe($('tvBody'));
 
   window.addEventListener('keydown', (e) => {
     const inField = e.target.matches('input, select');
@@ -644,7 +910,7 @@ function wire() {
     if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); openLogDialog(); }
     if (e.ctrlKey && e.key.toLowerCase() === 'e' && S.build) { e.preventDefault(); $('exportModal').hidden = false; }
     if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('filter').focus(); $('filter').select(); }
-    if (!inField && e.key === 'Backspace') { e.preventDefault(); mapUp(); }
+    if (!inField && e.key === 'Backspace' && S.settings.view !== 'tree') { e.preventDefault(); mapUp(); }
   });
 
   T.webview.getCurrentWebview().onDragDropEvent(async (ev) => {
