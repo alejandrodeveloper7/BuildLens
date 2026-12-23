@@ -264,3 +264,18 @@ test('sunburst layout covers the circle and hit test finds arcs', () => {
   assert.equal(top.node, tree.children[0]);
   assert.equal(sunburstHit(arcs, 0, -500, 50, 40), null);
 });
+
+test('deleting builds: gone from the index and never imported again', () => {
+  const mk = (id, result, project = 'C:\\G\\One') => ({ id, time: +id.slice(1), platform: 'Android', result, projectPath: project, assets: [], errors: [] });
+  let { index } = H.mergeIndex(H.emptyIndex(), [mk('b1', 'Failure'), mk('b2', 'Failure'), mk('b3', 'Success'), mk('b4', 'Failure', 'C:\\G\\Two')]);
+  const failed = H.failedBuilds(index, 'c:/g/one');
+  assert.deepEqual(failed.map((b) => b.id).sort(), ['b1', 'b2']);
+  index = H.removeBuilds(index, failed.map((b) => b.id));
+  assert.deepEqual(index.builds.map((b) => b.id), ['b4', 'b3']);
+  const again = H.mergeIndex(index, [mk('b1', 'Failure'), mk('b5', 'Success')]);
+  assert.deepEqual(again.fresh.map((b) => b.id), ['b5']);
+  // Old indexes without a deleted list still work.
+  const old = { version: 1, builds: [], projects: {} };
+  assert.equal(H.mergeIndex(old, [mk('b1', 'Failure')]).fresh.length, 1);
+  assert.deepEqual(H.removeBuilds(old, ['x']).deleted, ['x']);
+});
