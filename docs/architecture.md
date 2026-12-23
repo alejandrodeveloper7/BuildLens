@@ -12,7 +12,8 @@ Unity Editor ──writes──▶ %LOCALAPPDATA%\Unity\Editor\Editor.log  (+ Ed
                history.js mergeIndex ──▶ write_text: BuildLens_data/history/index.json
                                                      BuildLens_data/history/builds/build-<id>.json
                                    │ selected build
-     assets.js classify / buildTree / analyzeTextures / duplicates ──▶ treemap.js layoutTree ──▶ canvas
+     assets.js classify / filterByKinds / buildTree / analyzeTextures / duplicates
+           ──▶ tree view (flattenTree, DOM) · sunburst (sunburstLayout, canvas) · treemap (layoutTree, canvas)
                                    │ project root found?
      read_texts(.meta) + read_heads(image headers) + project_stats + hash_files ──▶ refined checks
                                    │
@@ -32,7 +33,8 @@ Unity Editor ──writes──▶ %LOCALAPPDATA%\Unity\Editor\Editor.log  (+ Ed
   durationMs, processId, steps[{name,ms}], categories{kind:bytes}, totalUser, completeSize,
   assets[{size,pct,path}], errors[string]}`. Ids: `<utp time>-<pid>` or `h<hash>` without utp.
 - Index: `{version, builds:[summary]}` newest first; games are derived from `project` (normalized path).
-- Settings `BuildLens_data/settings.json`: `closeToTray, roots{projectKey: folder}, groupBy, split, showUnlisted`.
+- Settings `BuildLens_data/settings.json`: `closeToTray, roots{projectKey: folder}, groupBy, split, showUnlisted, view`
+  (`tree` | `sunburst` | `treemap`).
 - Webview data: `BuildLens_data/webview`. Lock: `BuildLens_data/instance.lock`; a second launch writes
   `show.request` and exits.
 

@@ -73,3 +73,15 @@ plus a little noise, cut from full logs (370 KB + 210 KB instead of 13 MB).
 On a push to `main`, CI reads the version from `tauri.conf.json`; if tag `v<version>` doesn't exist it creates
 the tag and the GitHub Release with the zip. Hand-pushed tags still work. Manual tagging rejected: easy to
 forget (M-007), and releases should be automatic.
+
+**D-016 · 2026-12-23 · Three views, tree view by default**
+Drilling through the treemap was slow; a pie chart and a Unity-Project-like browser are quicker to read.
+Tree view (like WizTree): expandable rows sorted by size with a share-of-folder bar, so it browses like the
+Project window but still compares sizes; virtualized, so big projects stay fast. Pie chart → sunburst, because a
+plain pie is unreadable with thousands of assets; rings keep the hierarchy. The squarified treemap stays as a
+third mode. One tree (`buildTree`) feeds all three, so filters and grouping apply everywhere.
+
+**D-017 · 2026-12-23 · Type filter semantics**
+Click = only that type (click again = all); Ctrl+click adds/removes. "Not itemized" can be picked like a type
+(shows only that block). Filter lives in `S.kinds`, applied by `filterByKinds` when building the tree and in
+`tableRows`; the "By type" totals stay unfiltered so you always see the whole build.

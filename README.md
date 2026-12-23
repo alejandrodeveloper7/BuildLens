@@ -1,7 +1,7 @@
 # BuildLens
 
 See what takes space in your Unity builds. BuildLens reads Unity's `Editor.log` after each build and shows a
-treemap of the build, the largest assets, heavy textures (uncompressed or oversized) and duplicate files,
+tree, sunburst or treemap view of the build, the largest assets, heavy textures (uncompressed or oversized) and duplicate files,
 with a history of builds per game.
 
 - Portable Windows 11 app (Tauri 2, ~5 MB), dark theme, no install.

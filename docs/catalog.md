@@ -29,7 +29,9 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 | `KINDS`, `KIND_LABEL` | Asset kinds in display order (colors: CSS `--k-<kind>`). |
 | `kindOf(path)`, `classify(assets)`, `extOf`, `baseName`, `parseBuiltin`, `isProjectFile` | Classification. |
 | `unlistedBytes(build)`, `sizeByKind(build)` | Not itemized remainder; totals per kind. |
-| `buildTree(assets, groupBy, unlisted)`, `nodePath(root, names)` | Folder/kind tree for the treemap. |
+| `buildTree(assets, groupBy, unlisted)`, `nodePath(root, names)` | Folder/kind tree for all views. |
+| `filterByKinds(assets, kinds)` | Type filter (empty set = all). |
+| `flattenTree(root, expanded)`, `countFiles(node)` | Visible rows of the tree view; file count of a node. |
 | `parseTextureMeta(text)`, `effectiveTextureSettings(meta, platform)`, `metaPlatform(platform)` | TextureImporter .meta. |
 | `isUncompressedFormat(fmt, compression)`, `TEXTURE_FORMATS`, `formatName` | Texture formats. |
 | `importedSize(w, h, max)`, `analyzeTextures(assets, platform, info)`, `OVERSIZE`, `HEAVY_BYTES` | Texture checks (D-009). |
@@ -44,6 +46,7 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 | `layoutTree(node, rect, opts)` | Nested layout; cells `{x,y,w,h,node,depth,folder,expanded,trail}`. |
 | `hitTest(cells, x, y)` | Deepest cell under a point. |
 | `treemapSVG(node, colors, fmt)` | Static SVG (HTML export). |
+| `sunburstLayout(node, opts)`, `sunburstHit(arcs, dx, dy, r0, ring)` | Sunburst arcs `{a0,a1,depth,node,trail}` and hit test (`'center'` inside). |
 
 ## `src/history.js` (pure)
 `summarize(build)`, `mergeIndex(index, builds)` → `{index, fresh}`, `emptyIndex()`, `projects(index)`, `buildFile(id)`.
@@ -53,10 +56,12 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 
 ## `src/app.js` (UI) – main pieces
 `S` state · storage (`readJSON`, `writeJSON`, `loadBuild`, `addBuilds`, `saveSettings`) · log (`importFile`,
-`pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `rebuildTree`, `projectRoot`,
-`scanProject`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap`, `renderCrumbs`,
-`renderTable`, `drawRows`) · `COLS` table column specs per tab · `selectAsset` · `doExport` · `toast`, `status`.
-UI patterns: `.card`, `.bar` (label + value + track), `.check`, `.seg`, `.tabs`, virtualized table
+`pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `makeTree`, `defaultExpanded`, `rebuildTree`, `toggleKind`, `projectRoot`,
+`scanProject`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
+`drawSunburst` / `drawTreemap`, `renderCrumbs`, `renderTable`, `drawRows`) · tree view (`drawTreeRows`,
+`toggleTreeRow`, `treeKey`, `pickTreeRow`, `TV_H`) · sunburst (`sunburstGeom`, `sunburstList`, `SUN_LIST_W`) · `COLS` table column specs per tab · `selectAsset` · `doExport` · `toast`, `status`.
+UI patterns: `.card`, `.bar` (label + value + track; `.bars.kinds` = clickable filter), `.check`, `button.link`,
+tree view (`.tree-view`, `.tv-head`, `.tv-row`, `.tv-tw` chevron, `.tv-bar`), `.seg`, `.tabs`, virtualized table
 (`.thead` / `.tbody` / `.trow`, `ROW_H`), `.modal-back` + `.modal`, `.toast`, `.tip`.
 
 ## Rust commands (`src-tauri/src/main.rs`)
