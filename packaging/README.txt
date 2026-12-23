@@ -21,6 +21,9 @@ How it works
   Sunburst and Treemap (click to zoom in, right-click, Backspace or the center to go back).
   Folders / Types switches the grouping. "Not itemized" adds what Unity counts but does not list
   (engine, code, native libraries).
+- Tree columns: drag the edges of the column headers to resize them (double-click an edge to reset).
+- Trash button next to the build list: remove this build or all failed builds of the game from the
+  history. Removed builds are not imported again.
 - Click a type in "By type" to show only that type everywhere; Ctrl+click picks several, click again
   or "Show all" to clear.
 - Checks: heavy textures (uncompressed or larger than 2048 px in the build) and duplicate files.

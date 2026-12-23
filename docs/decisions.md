@@ -85,3 +85,13 @@ third mode. One tree (`buildTree`) feeds all three, so filters and grouping appl
 Click = only that type (click again = all); Ctrl+click adds/removes. "Not itemized" can be picked like a type
 (shows only that block). Filter lives in `S.kinds`, applied by `filterByKinds` when building the tree and in
 `tableRows`; the "By type" totals stay unfiltered so you always see the whole build.
+
+**D-018 · 2026-12-23 · Removed builds are remembered, not just deleted**
+Editor.log and Editor-prev.log are re-read on every start, so deleting a build's file alone would bring it
+back. `removeBuilds` drops it from the index and appends its id to `index.deleted` (last 5000), which
+`mergeIndex` treats as known. The Rust side gets one small command, `delete_data_file`, that refuses paths
+outside the data folder.
+
+**D-019 · 2026-12-23 · Tree view columns in px plus a filler**
+Columns are `name bar size files share` in px followed by `minmax(0,1fr)`, so shrinking Name pulls the bars
+left on wide monitors instead of the name column absorbing all the space. Widths in `settings.treeCols`.

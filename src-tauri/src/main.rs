@@ -104,6 +104,20 @@ fn write_text(path: String, text: String) -> Result<(), String> {
     std::fs::rename(&tmp, &p).map_err(|e| format!("{}: {}", path, e))
 }
 
+/// Delete a file inside the app data folder (stored builds). Refuses any other path.
+#[tauri::command]
+fn delete_data_file(path: String) -> Result<(), String> {
+    let dir = DATA_DIR.get().ok_or("no data folder")?;
+    let p = PathBuf::from(&path);
+    let inside = p.parent().and_then(|d| d.canonicalize().ok()).zip(dir.canonicalize().ok()).map(|(d, root)| d.starts_with(root)).unwrap_or(false);
+    if !inside { return Err(format!("{}: outside the data folder", path)); }
+    match std::fs::remove_file(&p) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("{}: {}", path, e)),
+    }
+}
+
 /// App data folder: "BuildLens_data" next to the exe when writable (portable), else %APPDATA%\BuildLens.
 #[tauri::command]
 fn data_dir() -> String { DATA_DIR.get().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default() }
@@ -287,7 +301,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            log_paths, file_stat, read_log, read_text, write_text, data_dir, project_stats, read_texts,
+            log_paths, file_stat, read_log, read_text, write_text, delete_data_file, data_dir, project_stats, read_texts,
             read_heads, hash_files, dir_exists, set_close_to_tray, set_tray_tooltip, quit_app,
             watch_file, set_autostart, get_autostart
         ])

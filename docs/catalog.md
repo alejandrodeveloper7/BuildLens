@@ -49,7 +49,8 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 | `sunburstLayout(node, opts)`, `sunburstHit(arcs, dx, dy, r0, ring)` | Sunburst arcs `{a0,a1,depth,node,trail}` and hit test (`'center'` inside). |
 
 ## `src/history.js` (pure)
-`summarize(build)`, `mergeIndex(index, builds)` → `{index, fresh}`, `emptyIndex()`, `projects(index)`, `buildFile(id)`.
+`summarize(build)`, `mergeIndex(index, builds)` → `{index, fresh}` (skips `index.deleted`), `emptyIndex()`,
+`removeBuilds(index, ids)`, `failedBuilds(index, project)`, `MAX_DELETED`, `projects(index)`, `buildFile(id)`.
 
 ## `src/export.js` (pure)
 `toCSV(build, an)`, `toHTML(build, an, tree, colors)`, `assetFlags(an)` (path → flag labels, also used by the UI).
@@ -59,9 +60,10 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 `pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `makeTree`, `defaultExpanded`, `rebuildTree`, `toggleKind`, `projectRoot`,
 `scanProject`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
 `drawSunburst` / `drawTreemap`, `renderCrumbs`, `renderTable`, `drawRows`) · tree view (`drawTreeRows`,
-`toggleTreeRow`, `treeKey`, `pickTreeRow`, `TV_H`) · sunburst (`sunburstGeom`, `sunburstList`, `SUN_LIST_W`) · `COLS` table column specs per tab · `selectAsset` · `doExport` · `toast`, `status`.
+`toggleTreeRow`, `treeKey`, `pickTreeRow`, `TV_H`) · sunburst (`sunburstGeom`, `sunburstList`, `SUN_LIST_W`) · `COLS` table column specs per tab · `selectAsset` · deleting (`openDelete`, `deleteBuilds`) · tree columns (`TV_COLS`, `TV_MIN`, `applyTreeCols`,
+`wireTreeCols`) · `doExport` · `toast`, `status`.
 UI patterns: `.card`, `.bar` (label + value + track; `.bars.kinds` = clickable filter), `.check`, `button.link`,
-tree view (`.tree-view`, `.tv-head`, `.tv-row`, `.tv-tw` chevron, `.tv-bar`), `.seg`, `.tabs`, virtualized table
+tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-tw` chevron, `.tv-bar`), `.ic-trash`, `.seg`, `.tabs`, virtualized table
 (`.thead` / `.tbody` / `.trow`, `ROW_H`), `.modal-back` + `.modal`, `.toast`, `.tip`.
 
 ## Rust commands (`src-tauri/src/main.rs`)
@@ -72,6 +74,7 @@ tree view (`.tree-view`, `.tv-head`, `.tv-row`, `.tv-tw` chevron, `.tv-bar`), `.
 | `read_log(path, offset)` | `{text, next, reset}` up to the last full line; shared read while Unity writes. |
 | `read_text(path)`, `write_text(path, text)` | Text files (write is atomic via .tmp + rename). |
 | `data_dir()`, `dir_exists(path)` | Portable data folder; folder check. |
+| `delete_data_file(path)` | Delete a file inside the data folder only (stored builds). |
 | `project_stats(root, paths)`, `read_texts(root, paths)`, `read_heads(root, paths, sizes)`, `hash_files(root, paths)` | Batch project file access (heads: raw `[len u32][bytes]…`). |
 | `watch_file(path)` | File the watcher thread polls; emits event `log-changed`. |
 | `set_close_to_tray(enabled)`, `set_tray_tooltip(text)`, `quit_app()` | Tray behaviour. |
