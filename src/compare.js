@@ -32,6 +32,21 @@ function entry(path, kind, size, before, status) {
   return { path, kind, size, before, delta, status: status || (delta > 0 ? 'grown' : delta < 0 ? 'shrunk' : 'same') };
 }
 
+/** The two builds in time order: [older, newer]. Changes always read from older to newer (D-022). */
+export function chronological(a, b) {
+  return (a.time || 0) <= (b.time || 0) ? [a, b] : [b, a];
+}
+
+/**
+ * Diff entries as seen from the selected build: `size` = selected build, `other` = the compared build.
+ * `delta` and `status` keep the older → newer direction whichever build is selected.
+ * @param {ReturnType<typeof diffAssets>} diffs from diffAssets(older, newer)
+ * @param {boolean} selectedIsNewer
+ */
+export function orientDiff(diffs, selectedIsNewer) {
+  return diffs.map((d) => ({ ...d, size: selectedIsNewer ? d.size : d.before, other: selectedIsNewer ? d.before : d.size }));
+}
+
 /**
  * Totals of a comparison.
  * @returns {{before:number, after:number, delta:number, added:number, removed:number, grown:number,
@@ -51,19 +66,19 @@ export function diffSummary(base, cur, diffs) {
 }
 
 /**
- * Add before / delta to every node of a tree built from diff entries (leaves carry `asset` = the diff
+ * Add other / delta to every node of a tree built from orientDiff entries (leaves carry `asset` = the
  * entry). Folders get sums. With `byChange`, children are re-sorted by the size of their change.
  * @returns {object} the same tree, mutated
  */
 export function annotateTree(node, { byChange = false } = {}) {
   if (!node.children) {
     const a = node.asset;
-    node.before = a ? a.before : node.before ?? 0;
+    node.other = a ? a.other : node.other ?? 0;
     node.delta = a ? a.delta : node.delta ?? 0;
     return node;
   }
-  node.before = 0; node.delta = 0;
-  for (const c of node.children) { annotateTree(c, { byChange }); node.before += c.before; node.delta += c.delta; }
+  node.other = 0; node.delta = 0;
+  for (const c of node.children) { annotateTree(c, { byChange }); node.other += c.other; node.delta += c.delta; }
   if (byChange) node.children.sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta) || y.size - x.size);
   return node;
 }
