@@ -141,7 +141,14 @@ body.col-resize, body.col-resize * { cursor: col-resize !important; }
 .cmp-tools[hidden] { display: none; }
 .card.cmp[hidden] { display: none; }
 .cmp-with { font-size: 12px; color: var(--dim); }
-.cmp-total { font-size: 20px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.card.cmp { cursor: pointer; border: 1px solid transparent; transition: border-color .12s, background .12s; }
+.card.cmp:hover { border-color: #3a3f4c; }
+.card.cmp.on { border-color: #3d4670; background: #1f2330; }
+.card.cmp.on .card-head span::after { content: ' · only changes'; color: var(--accent); text-transform: none; letter-spacing: 0; }
+.cmp-total { font-size: 19px; font-weight: 700; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+.cmp-total .hint { font-size: 12px; font-weight: 400; margin-left: 6px; }
+.cmp-span { font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+.tv-head .cur, .tv-row .n.cur, .thead .cur { color: var(--text); font-weight: 600; }
 .card.cmp .bars { margin-top: 8px; }
 .d-up { color: var(--danger); } .d-down { color: var(--ok); } .d-same { color: var(--faint); }
 .d-new, .d-gone { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 8px; text-transform: uppercase; letter-spacing: .4px; }
