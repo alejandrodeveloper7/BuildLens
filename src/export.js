@@ -20,6 +20,64 @@ export function toCSV(build, an) {
   return '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
+/**
+ * Comparison as CSV: one row per path that exists in either build, older → newer.
+ * @param {object} older @param {object} newer
+ * @param {ReturnType<import('./compare.js').diffAssets>} diffs diffAssets(older, newer)
+ */
+export function compareCSV(older, newer, diffs) {
+  const d = (b) => (b.time ? new Date(b.time).toISOString().slice(0, 16).replace('T', ' ') : b.id);
+  const rows = [['Path', 'Type', `Bytes ${d(older)}`, `Bytes ${d(newer)}`, 'Change bytes', 'Change', 'Status']];
+  const sorted = [...diffs].sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta) || y.size - x.size);
+  for (const x of sorted) rows.push([x.path, KIND_LABEL[x.kind] || x.kind, x.before, x.size, x.delta, signedBytes(x.delta), x.status]);
+  return '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** "▲ 2.1 MB" grew / "▼ 2.1 MB" shrank / "–". */
+export function signedBytes(n) { return n ? `${n > 0 ? '▲' : '▼'} ${fmtBytes(Math.abs(n))}` : '–'; }
+function signedMs(n) { return n ? `${n > 0 ? '▲' : '▼'} ${fmtDuration(Math.abs(n))}` : '–'; }
+
+/**
+ * Standalone HTML page of a comparison (dark, no scripts): totals, changes by type, changed files, build steps.
+ * @param {object} sum diffSummary(older, newer, diffs)
+ * @param {object[]} steps diffSteps(older, newer)
+ */
+export function compareHTML(older, newer, diffs, sum, steps, colors) {
+  const date = (b) => (b.time ? new Date(b.time).toLocaleString() : 'No date');
+  const cls = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'dim');
+  const changed = diffs.filter((x) => x.status !== 'same').sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta)).slice(0, 500);
+  const kinds = Object.entries(sum.byKind).filter(([, v]) => v.delta).sort((x, y) => Math.abs(y[1].delta) - Math.abs(x[1].delta));
+  const pct = sum.before ? ` (${sum.delta >= 0 ? '+' : '−'}${Math.abs((100 * sum.delta) / sum.before).toFixed(1)}%)` : '';
+  const badge = (x) => (x.status === 'added' ? '<span class="tag new">new</span>' : x.status === 'removed' ? '<span class="tag gone">removed</span>' : `<span class="${cls(x.delta)}">${signedBytes(x.delta)}</span>`);
+  const dt = (older.durationMs != null && newer.durationMs != null) ? newer.durationMs - older.durationMs : null;
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>BuildLens comparison · ${esc(projectName(newer.projectPath))} · ${esc(newer.platform)}</title>
+<style>
+body{margin:0;padding:28px 36px;background:#121318;color:#e7e8ec;font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 10px;color:#c9cbd3}.dim{color:#9a9eab}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}.card{background:#1a1c22;border:1px solid #2b2e37;border-radius:8px;padding:10px 14px;min-width:130px}
+.card b{display:block;font-size:17px}table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid #23262e;text-align:left;vertical-align:top}
+th{color:#9a9eab;font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.up{color:#ff6b7f}.down{color:#4fd18b}.tag{font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:8px;text-transform:uppercase}.new{color:#ffb0bb;background:#3a1f26}.gone{color:#9fe6c2;background:#1a3328}
+</style></head><body>
+<h1>${esc(projectName(newer.projectPath))} · ${esc(newer.platform)} · comparison</h1>
+<div class="dim">From ${esc(date(older))} to ${esc(date(newer))}. ▲ grew, ▼ shrank, always from the older build to the newer one.</div>
+<div class="cards">
+<div class="card"><span class="dim">Build size</span><b class="${cls(sum.delta)}">${sum.delta ? `${sum.delta > 0 ? 'Grew' : 'Shrank'} ${fmtBytes(Math.abs(sum.delta))}${pct}` : 'Same size'}</b><span class="dim">${fmtBytes(sum.before)} → ${fmtBytes(sum.after)}</span></div>
+<div class="card"><span class="dim">Files</span><b>${sum.added} new · ${sum.removed} removed</b><span class="dim">${sum.grown} bigger · ${sum.shrunk} smaller</span></div>
+${dt != null ? `<div class="card"><span class="dim">Build time</span><b class="${cls(dt)}">${signedMs(dt)}</b><span class="dim">${fmtDuration(older.durationMs)} → ${fmtDuration(newer.durationMs)}</span></div>` : ''}
+</div>
+${kinds.length ? `<h2>By type</h2><table><tr><th>Type</th><th class="n">Older</th><th class="n">Newer</th><th class="n">Change</th></tr>
+${kinds.map(([k, v]) => `<tr><td><span class="sw" style="background:${colors[k] || '#888'}"></span>${esc(KIND_LABEL[k] || k)}</td><td class="n">${fmtBytes(v.before)}</td><td class="n">${fmtBytes(v.after)}</td><td class="n ${cls(v.delta)}">${signedBytes(v.delta)}</td></tr>`).join('')}</table>` : ''}
+<h2>Changed files${changed.length === 500 ? ' (largest 500 changes)' : ''}</h2>
+${changed.length ? `<table><tr><th>File</th><th>Type</th><th class="n">Older</th><th class="n">Newer</th><th class="n">Change</th></tr>
+${changed.map((x) => `<tr><td>${esc(x.path)}</td><td>${esc(KIND_LABEL[x.kind] || '')}</td><td class="n">${x.before ? fmtBytes(x.before) : '–'}</td><td class="n">${x.size ? fmtBytes(x.size) : '–'}</td><td class="n">${badge(x)}</td></tr>`).join('')}</table>` : '<p class="dim">No file changed size.</p>'}
+${steps.length ? `<h2>Build steps</h2><table><tr><th>Step</th><th class="n">Older</th><th class="n">Newer</th><th class="n">Change</th></tr>
+${steps.map((s) => `<tr><td>${esc(s.name)}</td><td class="n">${s.status === 'added' ? '–' : fmtDuration(s.before)}</td><td class="n">${s.status === 'removed' ? '–' : fmtDuration(s.size)}</td><td class="n ${cls(s.delta)}">${signedMs(s.delta)}</td></tr>`).join('')}</table>` : ''}
+<p class="dim">Sizes are uncompressed, as Unity reports them in Editor.log. Generated by BuildLens.</p>
+</body></html>`;
+}
+
 /** path → list of short flags, from texture checks and duplicate groups. */
 export function assetFlags(an) {
   const m = new Map();

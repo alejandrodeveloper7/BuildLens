@@ -49,6 +49,23 @@ export function removeBuilds(index, ids) {
   return { ...index, builds: index.builds.filter((b) => !drop.has(b.id)), deleted };
 }
 
+/**
+ * Builds to drop so each game keeps only its newest `keep` builds (0 = keep all).
+ * @param {string[]} [protect] ids never dropped (e.g. the build on screen)
+ * @returns {string[]} ids, oldest builds of each game first
+ */
+export function pruneIds(index, keep, protect = []) {
+  if (!keep || keep < 1) return [];
+  const safe = new Set(protect), seen = new Map(), out = [];
+  const byTime = [...index.builds].sort((a, b) => (b.time || 0) - (a.time || 0));
+  for (const b of byTime) {
+    const n = (seen.get(b.project) || 0) + 1;
+    seen.set(b.project, n);
+    if (n > keep && !safe.has(b.id)) out.push(b.id);
+  }
+  return out.reverse();
+}
+
 /** Builds of a game that did not succeed. */
 export function failedBuilds(index, project) {
   return index.builds.filter((b) => b.project === project && b.result !== 'Success');

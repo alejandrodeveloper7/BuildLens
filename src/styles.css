@@ -147,6 +147,9 @@ body.col-resize, body.col-resize * { cursor: col-resize !important; }
 .card.cmp.on .card-head span::after { content: ' · only changes'; color: var(--accent); text-transform: none; letter-spacing: 0; }
 .cmp-total { font-size: 19px; font-weight: 700; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
 .cmp-total .hint { font-size: 12px; font-weight: 400; margin-left: 6px; }
+.cmp-time { font-size: 12px; margin: 2px 0 4px; }
+.ex-sub { margin: 16px 0 8px; font-size: 13px; font-weight: 600; }
+.ex-sub .hint { font-weight: 400; margin-left: 6px; }
 .cmp-span { font-size: 12px; color: var(--dim); margin-bottom: 4px; }
 .tv-head .cur, .tv-row .n.cur, .thead .cur { color: var(--text); font-weight: 600; }
 .card.cmp .bars { margin-top: 8px; }
