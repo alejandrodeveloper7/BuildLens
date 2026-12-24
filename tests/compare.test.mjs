@@ -73,3 +73,28 @@ test('selecting the older build keeps the older → newer direction', () => {
   assert.equal(t.size, base.assets.reduce((s, a) => s + a.size, 0));
   assert.equal(t.delta, d.reduce((s, x) => s + x.delta, 0));
 });
+
+test('diffSteps matches steps by name, older → newer', () => {
+  const older = { steps: [{ name: 'Compile', ms: 1000 }, { name: 'Pack', ms: 500 }, { name: 'Old', ms: 200 }] };
+  const newer = { steps: [{ name: 'Compile', ms: 1500 }, { name: 'Pack', ms: 500 }, { name: 'New', ms: 300 }, { name: 'New', ms: 100 }] };
+  const d = C.diffSteps(older, newer);
+  assert.deepEqual(d.map((s) => [s.name, s.size, s.before, s.delta, s.status]), [
+    ['Compile', 1500, 1000, 500, 'grown'], ['Pack', 500, 500, 0, 'same'], ['New', 400, 0, 400, 'added'], ['Old', 0, 200, -200, 'removed'],
+  ]);
+  assert.deepEqual(d.map((s) => s.order), [1, 2, 3, 4]);
+  const fromOld = C.orientDiff(d, false);
+  assert.deepEqual([fromOld[0].size, fromOld[0].other, fromOld[0].delta], [1000, 1500, 500]);
+});
+
+test('comparison export: CSV rows and a script-free HTML page', async () => {
+  const E = await import('../src/export.js');
+  const d = C.diffAssets(base, cur);
+  const csv = E.compareCSV(base, cur, d);
+  const lines = csv.trim().split('\r\n');
+  assert.ok(csv.startsWith('\ufeffPath,Type,Bytes'));   // trim() drops the BOM, so check the raw text
+  assert.equal(lines.length, d.length + 1);
+  assert.ok(lines[1].includes('SkyBox.exr') && lines[1].endsWith('removed'));   // largest change first
+  const html = E.compareHTML(base, cur, d, C.diffSummary(base, cur, d), C.diffSteps(base, cur), {});
+  assert.ok(html.includes('Changed files') && html.includes('NewBoss') === false && html.includes('Model.fbx'));
+  assert.ok(!/<script/i.test(html));
+});

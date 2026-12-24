@@ -4,7 +4,7 @@ import * as R from './report.js';
 import * as A from './assets.js';
 import * as H from './history.js';
 import { layoutTree, hitTest, sunburstLayout, sunburstHit } from './treemap.js';
-import { toCSV, toHTML, assetFlags } from './export.js';
+import { toCSV, toHTML, assetFlags, compareCSV, compareHTML } from './export.js';
 import * as C from './compare.js';
 
 const T = window.__TAURI__;
@@ -17,7 +17,7 @@ const ROW_H = 26;
 const S = {
   dataDir: '',
   logs: { current: '', previous: '' },
-  settings: { closeToTray: true, roots: {}, groupBy: 'folder', split: 0.56, showUnlisted: false, view: 'tree', treeCols: null, compare: 'off', cmpSort: 'size' },
+  settings: { closeToTray: true, roots: {}, groupBy: 'folder', split: 0.56, showUnlisted: false, view: 'tree', treeCols: null, compare: 'off', cmpSort: 'size', keepBuilds: 0 },
   index: H.emptyIndex(),
   cache: new Map(),       // build id → parsed build (from disk)
   project: null,          // project key shown
@@ -32,7 +32,7 @@ const S = {
   baseId: null,           // build picked in "Compare with" (when settings.compare = 'pick')
   onlyChanged: false,
   tab: 'assets', filter: '', onlyFlagged: true,
-  sort: { assetsCmp: ['change', -1], assets: ['size', -1], textures: ['size', -1], duplicates: ['wasted', -1], steps: ['order', 1], errors: ['order', 1] },
+  sort: { assetsCmp: ['change', -1], stepsCmp: ['order', 1], assets: ['size', -1], textures: ['size', -1], duplicates: ['wasted', -1], steps: ['order', 1], errors: ['order', 1] },
   rows: [], selPath: null,
   watch: { path: '', offset: 0, reader: R.createLogReader(), stat: null, busy: false, again: false },
 };
@@ -69,8 +69,28 @@ async function addBuilds(builds) {
   if (fresh.length) {
     S.index = index;
     try { await writeJSON(pj(histDir(), 'index.json'), S.index); } catch (e) { toast(`Couldn't save history: ${e}`, true); }
+    await pruneHistory();
   }
   return fresh;
+}
+
+/** Remove builds from the index (remembered as deleted) and delete their files. */
+async function dropBuilds(ids) {
+  if (!ids.length) return false;
+  S.index = H.removeBuilds(S.index, ids);
+  try { await writeJSON(pj(histDir(), 'index.json'), S.index); } catch (e) { toast(`Couldn't save history: ${e}`, true); return false; }
+  for (const id of ids) {
+    S.cache.delete(id);
+    inv('delete_data_file', { path: pj(histDir(), 'builds', H.buildFile(id)) }).catch((e) => console.warn(e));
+  }
+  return true;
+}
+
+/** "Keep the last N builds per game": drop older ones. Never the build on screen or the one it is compared with. */
+async function pruneHistory() {
+  const ids = H.pruneIds(S.index, S.settings.keepBuilds, [S.build?.id, S.an?.base?.id].filter(Boolean));
+  if (await dropBuilds(ids)) status(`Removed ${ids.length} old build${ids.length === 1 ? '' : 's'} (keeping the last ${S.settings.keepBuilds} per game).`);
+  return ids.length;
 }
 
 // ---------------- log reading ----------------
@@ -168,6 +188,8 @@ function analyze(build, base = null) {
     const raw = C.diffAssets(older, newer);
     an.diff = C.orientDiff(raw, an.newer);
     an.diffSum = C.diffSummary(older, newer, raw);
+    an.rawDiff = raw;
+    an.stepDiff = C.orientDiff(C.diffSteps(older, newer), an.newer);
   }
   an.tree = makeTree(an);
   return an;
@@ -318,12 +340,12 @@ function renderBaseSelect() {
 }
 
 /** "▲ 2.1 MB" (grew, older → newer) / "▼ 2.1 MB" (shrank). */
-function signed(n) { return n === 0 ? '0 B' : `${n > 0 ? '▲' : '▼'} ${A.fmtBytes(Math.abs(n))}`; }
-function deltaHTML(n, status) {
+function signed(n, fmt = A.fmtBytes) { return n === 0 ? '0' : `${n > 0 ? '▲' : '▼'} ${fmt(Math.abs(n))}`; }
+function deltaHTML(n, status, fmt) {
   if (status === 'added') return '<span class="d-new" title="Not in the older build">new</span>';
   if (status === 'removed') return '<span class="d-gone" title="Not in the newer build">removed</span>';
   if (!n) return '<span class="d-same">–</span>';
-  return `<span class="${n > 0 ? 'd-up' : 'd-down'}" title="${n > 0 ? 'Grew' : 'Shrank'} from the older build to the newer one">${signed(n)}</span>`;
+  return `<span class="${n > 0 ? 'd-up' : 'd-down'}" title="${n > 0 ? 'Grew' : 'Shrank'} from the older build to the newer one">${signed(n, fmt)}</span>`;
 }
 function shortDate(b) {
   return b.time ? new Date(b.time).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '') : 'No date';
@@ -347,6 +369,9 @@ function renderCompare() {
     ? `<span class="${d.delta > 0 ? 'd-up' : 'd-down'}">${d.delta > 0 ? 'Grew' : 'Shrank'} ${A.fmtBytes(Math.abs(d.delta))}</span><span class="hint">${pct}</span>`
     : '<span class="d-same">Same size</span>';
   $('cmpSpan').textContent = `from ${shortDate(an.older)} to ${shortDate(an.later)}${an.newer ? '' : ' (you are viewing the older one)'}`;
+  const o = an.older, l = an.later;
+  const dt = o.durationMs != null && l.durationMs != null ? l.durationMs - o.durationMs : null;
+  $('cmpTime').innerHTML = dt == null ? '' : `Build time ${deltaHTML(dt, null, A.fmtDuration)} <span class="hint">${esc(A.fmtDuration(o.durationMs))} → ${esc(A.fmtDuration(l.durationMs))}</span>`;
   $('cmpCounts').textContent = [`${d.added} new`, `${d.removed} removed`, `${d.grown} bigger`, `${d.shrunk} smaller`].join(' · ');
   const kinds = Object.entries(d.byKind).filter(([, v]) => v.delta).sort((x, y) => Math.abs(y[1].delta) - Math.abs(x[1].delta)).slice(0, 5);
   $('cmpKinds').classList.toggle('filtered', S.kinds.size > 0);
@@ -784,14 +809,26 @@ const COLS = {
     { k: 'ms', l: 'Time', w: '84px', n: 1, v: (s) => s.ms, f: (s) => A.fmtDuration(s.ms) },
     { k: 'share', l: 'Share', w: '200px', v: (s) => s.ms, f: (s) => `<div class="mini"><i style="width:${s.share}%"></i></div>`, html: 1 },
   ],
+  stepsCmp: [   // size / other = ms of the viewed / compared build (orientDiff over diffSteps)
+    { k: 'order', l: '#', w: '34px', n: 1, v: (s) => s.order },
+    { k: 'name', l: 'Step', w: 'minmax(0,1fr)', v: (s) => s.name },
+    { k: 'size', l: 'Time', w: '96px', n: 1, v: (s) => s.size, f: (s) => (!s.size && s.other ? '–' : A.fmtDuration(s.size)) },
+    { k: 'other', l: 'Other', w: '96px', n: 1, v: (s) => s.other, f: (s) => (!s.other && s.size ? '–' : A.fmtDuration(s.other)) },
+    { k: 'change', l: 'Change', w: '110px', n: 1, v: (s) => s.delta, f: (s) => deltaHTML(s.delta, s.status, A.fmtDuration), html: 1 },
+  ],
   errors: [
     { k: 'order', l: '#', w: '34px', n: 1, v: (e) => e.order },
     { k: 'msg', l: 'Message', w: 'minmax(0,1fr)', v: (e) => e.msg, c: 'err' },
   ],
 };
 
-function sortKey() { return S.tab === 'assets' && S.an?.diff ? 'assetsCmp' : S.tab; }
+function sortKey() { return S.an?.diff && (S.tab === 'assets' || (S.tab === 'steps' && S.an.stepDiff?.length)) ? `${S.tab}Cmp` : S.tab; }
 function colsFor(tab) {
+  if (tab === 'steps' && S.an?.stepDiff?.length) {
+    const L = cmpLabels(), [ord, name, sz, ot, ch] = COLS.stepsCmp;
+    const size = { ...sz, l: L.size, cur: 1 }, other = { ...ot, l: L.other };
+    return [ord, name, ...(L.olderKey === 'other' ? [other, size] : [size, other]), ch];
+  }
   if (!(tab === 'assets' && S.an?.diff)) return COLS[tab];
   const L = cmpLabels(), [sz, ot, ...rest] = COLS.assetsCmp;
   const size = { ...sz, l: L.size, cur: 1 }, other = { ...ot, l: L.other };
@@ -821,6 +858,9 @@ function tableRows() {
       for (const a of d.assets) out.push({ wasted: d.wasted, size: a.size, path: a.path, asset: a });
     }
     return out;
+  }
+  if (S.tab === 'steps' && an.stepDiff?.length) {
+    return an.stepDiff.filter((s) => (!S.onlyChanged || s.status !== 'same') && match(s.name)).sort(by);
   }
   if (S.tab === 'steps') {
     const total = (b.steps || []).reduce((s, x) => s + x.ms, 0) || 1;
@@ -920,12 +960,7 @@ async function deleteBuilds(ids) {
   $('deleteModal').hidden = true;
   if (!ids.length) return;
   const project = S.project;
-  S.index = H.removeBuilds(S.index, ids);
-  try { await writeJSON(pj(histDir(), 'index.json'), S.index); } catch (e) { toast(`Couldn't save history: ${e}`, true); return; }
-  for (const id of ids) {
-    S.cache.delete(id);
-    inv('delete_data_file', { path: pj(histDir(), 'builds', H.buildFile(id)) }).catch((e) => console.warn(e));
-  }
+  if (!(await dropBuilds(ids))) return;
   toast(`Removed ${ids.length} build${ids.length === 1 ? '' : 's'} from the history.`);
   const next = S.index.builds.find((b) => b.project === project) || S.index.builds[0];
   if (next) await selectBuild(next.id);
@@ -993,11 +1028,15 @@ function wireTreeCols() {
 async function doExport(kind) {
   $('exportModal').hidden = true;
   const b = S.build; if (!b) return;
-  const stem = `BuildLens-${R.projectName(b.projectPath)}-${b.platform}-${b.time ? new Date(b.time).toISOString().slice(0, 16).replace(/[:T]/g, '') : b.id}`.replace(/[^\w.-]+/g, '_');
-  const path = await T.dialog.save({ defaultPath: `${stem}.${kind}`, filters: [kind === 'csv' ? { name: 'CSV', extensions: ['csv'] } : { name: 'HTML report', extensions: ['html'] }] });
+  const an = S.an, cmp = kind.startsWith('cmp-') && an.diff, ext = kind.replace('cmp-', '');
+  const stamp = (x) => (x.time ? new Date(x.time).toISOString().slice(0, 16).replace(/[:T]/g, '') : x.id);
+  const stem = (cmp ? `BuildLens-${R.projectName(b.projectPath)}-${b.platform}-${stamp(an.older)}-vs-${stamp(an.later)}` : `BuildLens-${R.projectName(b.projectPath)}-${b.platform}-${stamp(b)}`).replace(/[^\w.-]+/g, '_');
+  const path = await T.dialog.save({ defaultPath: `${stem}.${ext}`, filters: [ext === 'csv' ? { name: 'CSV', extensions: ['csv'] } : { name: 'HTML report', extensions: ['html'] }] });
   if (!path) return;
   try {
-    const text = kind === 'csv' ? toCSV(S.an.build, S.an) : toHTML(S.an.build, S.an, A.buildTree(S.an.assets, 'folder', A.unlistedBytes(S.an.build)), KIND_COLORS);
+    const text = cmp
+      ? (ext === 'csv' ? compareCSV(an.older, an.later, an.rawDiff) : compareHTML(an.older, an.later, an.rawDiff, an.diffSum, C.diffSteps(an.older, an.later), KIND_COLORS))
+      : ext === 'csv' ? toCSV(an.build, an) : toHTML(an.build, an, A.buildTree(an.assets, 'folder', A.unlistedBytes(an.build)), KIND_COLORS);
     await inv('write_text', { path, text });
     toast(`Exported ${path.split(/[\\/]/).pop()}`);
   } catch (e) { toast(`Export failed: ${e}`, true); }
@@ -1035,7 +1074,15 @@ function wire() {
   $('delFailed').onclick = () => deleteBuilds(H.failedBuilds(S.index, S.project).map((b) => b.id));
   $('delCancel').onclick = () => { $('deleteModal').hidden = true; };
   wireTreeCols();
-  $('btnExport').onclick = () => { $('exportModal').hidden = false; };
+  $('btnExport').onclick = openExport;
+  $('exCmpHtml').onclick = () => doExport('cmp-html');
+  $('exCmpCsv').onclick = () => doExport('cmp-csv');
+  $('setKeep').onchange = async () => {
+    S.settings.keepBuilds = Number($('setKeep').value) || 0; saveSettings();
+    const n = await pruneHistory();
+    if (n) { toast(`Removed ${n} old build${n === 1 ? '' : 's'} from the history.`); renderSelectors(); renderStatus(); }
+    keepHint();
+  };
   $('exHtml').onclick = () => doExport('html');
   $('exCsv').onclick = () => doExport('csv');
   $('exCancel').onclick = () => { $('exportModal').hidden = true; };
@@ -1136,7 +1183,7 @@ function wire() {
     const inField = e.target.matches('input, select');
     if (e.key === 'Escape') { $('settingsModal').hidden = true; $('exportModal').hidden = true; $('deleteModal').hidden = true; }
     if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); openLogDialog(); }
-    if (e.ctrlKey && e.key.toLowerCase() === 'e' && S.build) { e.preventDefault(); $('exportModal').hidden = false; }
+    if (e.ctrlKey && e.key.toLowerCase() === 'e' && S.build) { e.preventDefault(); openExport(); }
     if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('filter').focus(); $('filter').select(); }
     if (!inField && e.key === 'Backspace' && S.settings.view !== 'tree') { e.preventDefault(); mapUp(); }
   });
@@ -1177,8 +1224,22 @@ async function pickProjectFolder() {
   scanProject(b, S.an, ++S.token);
 }
 
+function openExport() {
+  const cmp = !!S.an?.diff;
+  $('exCmp').hidden = !cmp;
+  if (cmp) $('exCmpTxt').textContent = `${shortDate(S.an.older)} → ${shortDate(S.an.later)}`;
+  $('exportModal').hidden = false;
+}
+
+function keepHint() {
+  const k = S.settings.keepBuilds;
+  $('setKeepHint').textContent = k ? `Older builds of each game are removed when a new one arrives (failed builds count too). The build on screen is never removed.` : 'Every build stays in the history until you remove it.';
+}
+
 async function openSettings() {
   $('setTray').checked = S.settings.closeToTray;
+  $('setKeep').value = String(S.settings.keepBuilds || 0);
+  keepHint();
   $('setLog').textContent = S.logs.current;
   $('setData').textContent = histDir();
   $('settingsModal').hidden = false;

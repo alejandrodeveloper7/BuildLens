@@ -112,3 +112,14 @@ sign and put the newer build in a "Before" column. Now `delta` is always newer �
 the build dates (older left), and change is shown as ▲ / ▼ with "Grew / Shrank" words in the card.
 Rejected: keeping "selected minus other" (direction depends on which build you clicked first) and plain
 +/− signs (need a moment to decode).
+
+**D-023 · 2026-12-24 · History cleanup by count per game**
+`settings.keepBuilds` (0 = keep all, default) keeps the newest N builds of each game, failed ones included, so
+the list stays short without manual deletes. Pruned builds go through the same path as manual deletes
+(`dropBuilds`, ids kept in `index.deleted`) so re-reading Editor.log does not bring them back. The build on
+screen and its comparison base are protected. Rejected: age-based cleanup (builds come in bursts) and keeping
+only successful builds (failed ones are useful while debugging, the user deletes them by hand).
+
+**D-024 · 2026-12-24 · Step diff reuses the asset diff shape**
+`diffSteps` returns `{size, before, delta, status}` with ms in `size` / `before`, so `orientDiff` and the table
+code work unchanged. Steps are matched by name because Unity numbers them differently between builds.

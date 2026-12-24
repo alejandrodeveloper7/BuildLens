@@ -1,6 +1,7 @@
 # Progress
 
-## State (v0.5.0, 2026-12-24)
+## State (v0.6.0, 2026-12-24)
+v0.6: history cleanup (keep the last N builds per game), build step times in the comparison, comparison export.
 v0.5: comparison easier to read (user feedback: "+224 MB" needed thinking) and a clickable "Compared with" card.
 v0.4: build comparison. "vs" selector next to the build list: no comparison, previous build, or a specific build of the same game.
 v0.3: resizable tree view columns and removing builds from the history (user feedback after using 0.2 on a 4K monitor).
@@ -24,6 +25,13 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Export HTML (static SVG treemap) and CSV.
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 - Automatic release: a new version on main creates tag + GitHub Release (D-015).
+
+## Done in 0.6
+- Settings › History per game: keep every build (default) or the last 5 / 10 / 20 / 50 / 100. Applied when new
+  builds arrive and when the setting changes; the build on screen and its comparison build are never removed (D-023).
+- Comparing: Build steps tab shows both builds' times and the change per step; the card shows the build time change.
+- Export while comparing: "Comparison HTML" (totals, by type, changed files, step times) and "Comparison CSV".
+- Durations under 10 s show tenths (0.4s) instead of rounding to 0s.
 
 ## Done in 0.5
 - Changes always read from the older build to the newer one, whichever build is selected (D-022).
@@ -55,7 +63,5 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 ## Next steps
 - User's UX notes from real use (pending).
 - User test on Windows: tray, autostart, a real build while the app is hidden, project scan speed on big projects.
-- Comparison ideas: per-build-step duration change, export a comparison report (HTML/CSV).
 - Extensions: Addressables / AssetBundles reports; optional Unity Editor script that exports the
   BuildReport (exact compressed sizes, no log needed).
-- Possible: a "keep last N builds per game" cleanup setting.
