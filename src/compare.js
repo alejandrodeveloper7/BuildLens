@@ -48,6 +48,32 @@ export function orientDiff(diffs, selectedIsNewer) {
 }
 
 /**
+ * Build steps of two builds (older, newer), matched by name (durations of repeated names summed).
+ * Entries use the same fields as diffAssets so orientDiff works on them: `size` = ms in the newer build,
+ * `before` = ms in the older one. Order: the newer build's step order, then steps only the older had.
+ * @returns {{name:string, order:number, size:number, before:number, delta:number,
+ *   status:'added'|'removed'|'grown'|'shrunk'|'same'}[]}
+ */
+export function diffSteps(older, newer) {
+  const sum = (steps) => {
+    const m = new Map();
+    for (const s of steps || []) m.set(s.name, (m.get(s.name) || 0) + (s.ms || 0));
+    return m;
+  };
+  const a = sum(older.steps), b = sum(newer.steps);
+  const out = [];
+  for (const [name, ms] of b) out.push(step(name, ms, a.has(name) ? a.get(name) : 0, a.has(name) ? null : 'added'));
+  for (const [name, ms] of a) if (!b.has(name)) out.push(step(name, 0, ms, 'removed'));
+  out.forEach((s, i) => { s.order = i + 1; });
+  return out;
+}
+
+function step(name, size, before, status) {
+  const delta = size - before;
+  return { name, size, before, delta, status: status || (delta > 0 ? 'grown' : delta < 0 ? 'shrunk' : 'same') };
+}
+
+/**
  * Totals of a comparison.
  * @returns {{before:number, after:number, delta:number, added:number, removed:number, grown:number,
  *   shrunk:number, byKind:Object<string,{before:number, after:number, delta:number}>}}

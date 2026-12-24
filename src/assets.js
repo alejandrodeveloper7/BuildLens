@@ -429,6 +429,7 @@ export function fmtBytes(n) {
 }
 export function fmtDuration(ms) {
   if (ms == null) return '–';
+  if (ms > 0 && ms < 9500) return `${(ms / 1000).toFixed(1).replace(/\.0$/, '')}s`;   // short steps: 0.4s, 2.5s
   const s = Math.round(ms / 1000);
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);
