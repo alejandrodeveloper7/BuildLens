@@ -158,12 +158,16 @@ function analyze(build, base = null) {
     textures: A.analyzeTextures(assets, build.platform),
     duplicates: A.duplicateCandidates(assets),
     scan: { state: 'idle' },
-    base: null, diff: null, diffSum: null,
+    base: null, diff: null, diffSum: null, newer: true,
   };
   if (base && base.assets.length && b.assets.length) {
     an.base = { ...base, assets: A.classify(base.assets) };
-    an.diff = C.diffAssets(an.base, b);
-    an.diffSum = C.diffSummary(an.base, b, an.diff);
+    const [older, newer] = C.chronological(an.base, b);
+    an.newer = newer === b;              // changes always read older → newer (D-022)
+    an.older = older; an.later = newer;
+    const raw = C.diffAssets(older, newer);
+    an.diff = C.orientDiff(raw, an.newer);
+    an.diffSum = C.diffSummary(older, newer, raw);
   }
   an.tree = makeTree(an);
   return an;
@@ -192,9 +196,9 @@ function makeTree(an) {
   const tree = A.buildTree(A.filterByKinds(an.diff || an.assets, k), S.settings.groupBy, withUnlisted ? A.unlistedBytes(an.build) : 0);
   if (!an.diff) return tree;
   const u = tree.children.find((c) => c.kind === 'unlisted' && !c.asset);
-  if (u) { u.before = A.unlistedBytes(an.base); u.delta = u.size - u.before; }
+  if (u) { u.other = A.unlistedBytes(an.base); u.delta = an.newer ? u.size - u.other : u.other - u.size; }
   C.annotateTree(tree, { byChange: S.settings.cmpSort === 'change' });
-  return S.onlyChanged ? C.onlyChanges(tree) || { name: 'Build', size: 0, before: 0, delta: 0, children: [] } : tree;
+  return S.onlyChanged ? C.onlyChanges(tree) || { name: 'Build', size: 0, other: 0, delta: 0, children: [] } : tree;
 }
 
 /** Open the biggest folder chain two levels deep, so the tree view starts somewhere useful. */
@@ -313,12 +317,21 @@ function renderBaseSelect() {
   for (const x of document.querySelectorAll('#cmpSort button')) x.classList.toggle('on', x.dataset.s === S.settings.cmpSort);
 }
 
-function signed(n) { return n === 0 ? '0 B' : `${n > 0 ? '+' : '−'}${A.fmtBytes(Math.abs(n))}`; }
+/** "▲ 2.1 MB" (grew, older → newer) / "▼ 2.1 MB" (shrank). */
+function signed(n) { return n === 0 ? '0 B' : `${n > 0 ? '▲' : '▼'} ${A.fmtBytes(Math.abs(n))}`; }
 function deltaHTML(n, status) {
-  if (status === 'added') return '<span class="d-new">new</span>';
-  if (status === 'removed') return '<span class="d-gone">removed</span>';
+  if (status === 'added') return '<span class="d-new" title="Not in the older build">new</span>';
+  if (status === 'removed') return '<span class="d-gone" title="Not in the newer build">removed</span>';
   if (!n) return '<span class="d-same">–</span>';
-  return `<span class="${n > 0 ? 'd-up' : 'd-down'}">${signed(n)}</span>`;
+  return `<span class="${n > 0 ? 'd-up' : 'd-down'}" title="${n > 0 ? 'Grew' : 'Shrank'} from the older build to the newer one">${signed(n)}</span>`;
+}
+function shortDate(b) {
+  return b.time ? new Date(b.time).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '') : 'No date';
+}
+/** Column labels while comparing: dates of the two builds, older first. */
+function cmpLabels() {
+  const an = S.an;
+  return { size: shortDate(S.build), other: shortDate(an.base), olderKey: an.newer ? 'other' : 'size' };
 }
 
 function renderCompare() {
@@ -326,12 +339,26 @@ function renderCompare() {
   card.hidden = !an?.diffSum;
   if (card.hidden) return;
   const d = an.diffSum;
+  card.classList.toggle('on', S.onlyChanged);
+  card.title = S.onlyChanged ? 'Showing only what changed · click to show everything' : 'Click to show only what changed';
   $('cmpWith').textContent = buildLabel(H.summarize(an.base));
-  $('cmpTotal').innerHTML = `${deltaHTML(d.delta)} <span class="hint">${d.before ? `${d.delta >= 0 ? '+' : '−'}${Math.abs((100 * d.delta) / d.before).toFixed(1)}%` : ''}</span>`;
+  const pct = d.before ? ` (${d.delta >= 0 ? '+' : '−'}${Math.abs((100 * d.delta) / d.before).toFixed(1)}%)` : '';
+  $('cmpTotal').innerHTML = d.delta
+    ? `<span class="${d.delta > 0 ? 'd-up' : 'd-down'}">${d.delta > 0 ? 'Grew' : 'Shrank'} ${A.fmtBytes(Math.abs(d.delta))}</span><span class="hint">${pct}</span>`
+    : '<span class="d-same">Same size</span>';
+  $('cmpSpan').textContent = `from ${shortDate(an.older)} to ${shortDate(an.later)}${an.newer ? '' : ' (you are viewing the older one)'}`;
   $('cmpCounts').textContent = [`${d.added} new`, `${d.removed} removed`, `${d.grown} bigger`, `${d.shrunk} smaller`].join(' · ');
   const kinds = Object.entries(d.byKind).filter(([, v]) => v.delta).sort((x, y) => Math.abs(y[1].delta) - Math.abs(x[1].delta)).slice(0, 5);
-  $('cmpKinds').innerHTML = kinds.map(([k, v]) => `<div class="bar"><span class="lab"><i class="sw" style="background:${KIND_COLORS[k]}"></i>${esc(A.KIND_LABEL[k] || k)}</span><span class="val">${deltaHTML(v.delta)}</span></div>`).join('')
+  $('cmpKinds').classList.toggle('filtered', S.kinds.size > 0);
+  $('cmpKinds').innerHTML = kinds.map(([k, v]) => `<div class="bar${S.kinds.has(k) ? ' on' : ''}" data-k="${esc(k)}"><span class="lab"><i class="sw" style="background:${KIND_COLORS[k]}"></i>${esc(A.KIND_LABEL[k] || k)}</span><span class="val">${deltaHTML(v.delta)}</span></div>`).join('')
     || '<span class="hint">No size changes by type.</span>';
+}
+
+/** Click on "Compared with": only changes on / off (tree and table). A type row also filters by type. */
+function setOnlyChanged(on) {
+  S.onlyChanged = on;
+  $('onlyChanged').checked = on;
+  rebuildTree(); renderSide(); renderTable();
 }
 
 function renderSide() {
@@ -589,7 +616,8 @@ function drawTreeRows() {
   const last = Math.min(S.treeRows.length, first + Math.ceil(body.clientHeight / TV_H) + 12);
   const total = S.build.completeSize || S.an.tree.size;
   const flags = assetFlags(S.an);
-  const cmp = !!S.an.diff;
+  const an = S.an, cmp = !!an.diff;
+  const cell = (v, cur) => `<span class="n${cur ? ' cur' : ''}">${v ? A.fmtBytes(v) : '–'}</span>`;
   let html = '';
   for (let i = first; i < last; i++) {
     const r = S.treeRows[i], n = r.node;
@@ -597,14 +625,14 @@ function drawTreeRows() {
     const col = KIND_COLORS[n.kind] || KIND_COLORS.other;
     const f = n.asset && flags.get(n.asset.path);
     const sel = r.key === S.treeSel || (n.asset && n.asset.path === S.selPath);
-    const gone = n.asset?.status === 'removed' || (cmp && n.children && !n.size && n.before);
+    const gone = cmp && !n.size && n.other > 0;   // not in the build being viewed
     html += `<div class="tv-row${r.open ? ' open' : ''}${sel ? ' sel' : ''}${gone ? ' gone' : ''}" data-i="${i}">`
       + `<span class="tv-name" style="padding-left:${r.depth * 18}px"><i class="tv-tw${n.children ? ' has' : ''}"></i>`
       + `<i class="sw" style="background:${col}"></i><span class="nm" title="${esc(n.asset ? n.asset.path : r.key)}">${esc(n.name)}</span>`
       + (f ? `<span class="flag" title="${esc(f.join(' · '))}">● ${esc(f[0])}</span>` : '') + '</span>'
       + `<span class="tv-bar"><i style="width:${(100 * share).toFixed(2)}%;background:${col}"></i><b>${(100 * share).toFixed(1)}%</b></span>`
-      + `<span class="n">${n.size || !cmp ? A.fmtBytes(n.size) : '–'}</span>`
-      + (cmp ? `<span class="n">${n.before ? A.fmtBytes(n.before) : '–'}</span><span class="n">${deltaHTML(n.delta, n.asset?.status)}</span>` : '')
+      + (cmp ? (an.newer ? cell(n.other) + cell(n.size, 1) : cell(n.size, 1) + cell(n.other)) + `<span class="n">${deltaHTML(n.delta, n.asset?.status)}</span>`
+        : `<span class="n">${A.fmtBytes(n.size)}</span>`)
       + `<span class="n">${n.children ? A.countFiles(n).toLocaleString('en-US') : ''}</span>`
       + `<span class="n">${A.fmtPct(n.size, total)}</span></div>`;
   }
@@ -730,9 +758,9 @@ const COLS = {
     { k: 'path', l: 'Path', w: 'minmax(0,1fr)', v: (a) => a.path, c: 'p' },
     { k: 'flags', l: 'Flags', w: '190px', v: (a) => a._flags || '', c: 'flag' },
   ],
-  assetsCmp: [
-    { k: 'size', l: 'Size', w: '84px', n: 1, v: (a) => a.size, f: (a) => (a.size ? A.fmtBytes(a.size) : '–') },
-    { k: 'before', l: 'Before', w: '84px', n: 1, v: (a) => a.before, f: (a) => (a.before ? A.fmtBytes(a.before) : '–') },
+  assetsCmp: [   // labels and the order of the two size columns are set by colsFor (dates, older first)
+    { k: 'size', l: 'Size', w: '96px', n: 1, v: (a) => a.size, f: (a) => (a.size ? A.fmtBytes(a.size) : '–') },
+    { k: 'other', l: 'Other', w: '96px', n: 1, v: (a) => a.other, f: (a) => (a.other ? A.fmtBytes(a.other) : '–') },
     { k: 'change', l: 'Change', w: '96px', n: 1, v: (a) => a.delta, f: (a) => deltaHTML(a.delta, a.status), html: 1 },
     { k: 'kind', l: 'Type', w: '110px', v: (a) => A.KIND_LABEL[a.kind], f: (a) => `<i class="sw" style="background:${KIND_COLORS[a.kind]}"></i> ${esc(A.KIND_LABEL[a.kind])}`, html: 1 },
     { k: 'path', l: 'Path', w: 'minmax(0,1fr)', v: (a) => a.path, c: 'p' },
@@ -763,7 +791,12 @@ const COLS = {
 };
 
 function sortKey() { return S.tab === 'assets' && S.an?.diff ? 'assetsCmp' : S.tab; }
-function colsFor(tab) { return tab === 'assets' && S.an?.diff ? COLS.assetsCmp : COLS[tab]; }
+function colsFor(tab) {
+  if (!(tab === 'assets' && S.an?.diff)) return COLS[tab];
+  const L = cmpLabels(), [sz, ot, ...rest] = COLS.assetsCmp;
+  const size = { ...sz, l: L.size, cur: 1 }, other = { ...ot, l: L.other };
+  return [...(L.olderKey === 'other' ? [other, size] : [size, other]), ...rest];
+}
 
 function tableRows() {
   const an = S.an, b = S.build;
@@ -776,7 +809,8 @@ function tableRows() {
   const by = (x, y) => { const a = col.v(x), c = col.v(y); return (a < c ? -1 : a > c ? 1 : 0) * sd; };
   if (S.tab === 'assets') {
     const flags = assetFlags(an);
-    return (an.diff || an.assets).filter((a) => kindOk(a) && match(a.path)).map((a) => ({ ...a, _flags: (flags.get(a.path) || []).join(' · ') })).sort(by);
+    const changed = (a) => !an.diff || !S.onlyChanged || a.status !== 'same';
+    return (an.diff || an.assets).filter((a) => kindOk(a) && changed(a) && match(a.path)).map((a) => ({ ...a, _flags: (flags.get(a.path) || []).join(' · ') })).sort(by);
   }
   if (S.tab === 'textures') return an.textures.filter((t) => kindOk(t.asset) && (!S.onlyFlagged || t.flagged) && match(t.asset.path)).sort(by);
   if (S.tab === 'duplicates') {
@@ -799,7 +833,7 @@ function renderTable() {
   for (const btn of document.querySelectorAll('.tabs button[data-tab]')) btn.classList.toggle('on', btn.dataset.tab === S.tab);
   const an = S.an;
   const kindOk = (a) => !S.kinds.size || S.kinds.has(a.kind);
-  $('cntAssets').textContent = an ? A.filterByKinds(an.assets, S.kinds).length : 0;
+  $('cntAssets').textContent = an ? A.filterByKinds(an.diff && S.onlyChanged ? an.diff.filter((a) => a.status !== 'same') : an.diff || an.assets, S.kinds).length : 0;
   $('cntTextures').textContent = an ? an.textures.filter((t) => t.flagged && kindOk(t.asset)).length : 0;
   $('cntDuplicates').textContent = an ? an.duplicates.filter((d) => d.assets.some(kindOk)).length : 0;
   $('cntErrors').textContent = S.build ? S.build.errors.length : 0;
@@ -808,7 +842,7 @@ function renderTable() {
   const tpl = cols.map((c) => c.w).join(' ');
   const [sk, sd] = S.sort[sortKey()];
   $('thead').style.gridTemplateColumns = tpl;
-  $('thead').innerHTML = cols.map((c) => `<span data-k="${c.k}" class="${c.k === sk ? 'sorted' : ''}" style="${c.n ? 'text-align:right' : ''}">${esc(c.l)}${c.k === sk ? (sd < 0 ? ' ↓' : ' ↑') : ''}</span>`).join('');
+  $('thead').innerHTML = cols.map((c) => `<span data-k="${c.k}" class="${c.k === sk ? 'sorted' : ''}${c.cur ? ' cur' : ''}" style="${c.n ? 'text-align:right' : ''}">${esc(c.l)}${c.k === sk ? (sd < 0 ? ' ↓' : ' ↑') : ''}</span>`).join('');
   S.rows = tableRows();
   $('tsize').style.height = `${S.rows.length * ROW_H}px`;
   $('tbody').scrollTop = Math.min($('tbody').scrollTop, Math.max(0, S.rows.length * ROW_H - $('tbody').clientHeight));
@@ -904,7 +938,7 @@ const TV_DEF = [
   { k: 'name', l: 'Name', w: 380, min: 120 },
   { k: 'bar', l: 'Share of folder', w: 220, min: 60 },
   { k: 'size', l: 'Size', w: 90, min: 60, n: 1 },
-  { k: 'before', l: 'Before', w: 90, min: 60, n: 1, cmp: 1 },
+  { k: 'other', l: 'Other', w: 100, min: 60, n: 1, cmp: 1 },
   { k: 'change', l: 'Change', w: 100, min: 60, n: 1, cmp: 1 },
   { k: 'files', l: 'Files', w: 70, min: 44, n: 1 },
   { k: 'pct', l: 'Of build', w: 70, min: 50, n: 1 },
@@ -915,11 +949,17 @@ function treeWidths() {
   if (Array.isArray(c)) c = Object.fromEntries(c.map((w, i) => [TV_OLD[i], w]));
   return Object.fromEntries(TV_DEF.map((d) => [d.k, (c && c[d.k]) || d.w]));
 }
-function treeCols() { return TV_DEF.filter((d) => !d.cmp || S.an?.diff); }
+/** Shown columns. While comparing: the two size columns get the build dates, older first (D-022). */
+function treeCols() {
+  if (!S.an?.diff) return TV_DEF.filter((d) => !d.cmp);
+  const L = cmpLabels(), by = Object.fromEntries(TV_DEF.map((d) => [d.k, d]));
+  const size = { ...by.size, l: L.size, cur: 1 }, other = { ...by.other, l: L.other };
+  return [by.name, by.bar, ...(L.olderKey === 'other' ? [other, size] : [size, other]), by.change, by.files, by.pct];
+}
 function applyTreeCols() {
   const w = treeWidths();
   $('treeView').style.setProperty('--tv-cols', `${treeCols().map((d) => `${w[d.k]}px`).join(' ')} minmax(0, 1fr)`);
-  $('tvHead').innerHTML = treeCols().map((d) => `<span class="${d.n ? 'n' : ''}">${esc(d.l)}<i class="rs" data-c="${d.k}"></i></span>`).join('');
+  $('tvHead').innerHTML = treeCols().map((d) => `<span class="${d.n ? 'n' : ''}${d.cur ? ' cur' : ''}"${d.cur ? ' title="The build you are viewing"' : d.k === 'other' ? ' title="The build you compare with"' : d.k === 'change' ? ' title="From the older build to the newer one"' : ''}>${esc(d.l)}<i class="rs" data-c="${d.k}"></i></span>`).join('');
 }
 function wireTreeCols() {
   let drag = null;
@@ -985,7 +1025,12 @@ function wire() {
     }
   };
   for (const btn of document.querySelectorAll('#cmpSort button')) btn.onclick = () => { S.settings.cmpSort = btn.dataset.s; saveSettings(); rebuildTree(); renderBaseSelect(); };
-  $('onlyChanged').onchange = () => { S.onlyChanged = $('onlyChanged').checked; rebuildTree(); };
+  $('onlyChanged').onchange = () => setOnlyChanged($('onlyChanged').checked);
+  $('cmpCard').onclick = (e) => {
+    const row = e.target.closest('#cmpKinds .bar');
+    if (row) { S.onlyChanged = true; toggleKind(row.dataset.k, e.ctrlKey || e.metaKey); setOnlyChanged(true); return; }
+    setOnlyChanged(!S.onlyChanged);
+  };
   $('delOne').onclick = () => S.build && deleteBuilds([S.build.id]);
   $('delFailed').onclick = () => deleteBuilds(H.failedBuilds(S.index, S.project).map((b) => b.id));
   $('delCancel').onclick = () => { $('deleteModal').hidden = true; };

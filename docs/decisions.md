@@ -103,5 +103,12 @@ and a "delta treemap" was judged harder to read than a sorted list. Default base
 of the same game; failed builds are skipped since they have no asset list.
 
 **D-021 · 2026-12-23 · Tree column widths keyed by column**
-`settings.treeCols` is now an object (`{name, bar, size, before, change, files, pct}`) because the compare columns
+`settings.treeCols` is now an object (`{name, bar, size, other, change, files, pct}`) because the compare columns
 come and go. The 0.3 array is migrated on read (`treeWidths`).
+
+**D-022 · 2026-12-24 · Comparison always reads older → newer**
+The user found "+224 MB" hard to read, partly because comparing an old build against a newer one flipped the
+sign and put the newer build in a "Before" column. Now `delta` is always newer − older, the size columns carry
+the build dates (older left), and change is shown as ▲ / ▼ with "Grew / Shrank" words in the card.
+Rejected: keeping "selected minus other" (direction depends on which build you clicked first) and plain
++/− signs (need a moment to decode).

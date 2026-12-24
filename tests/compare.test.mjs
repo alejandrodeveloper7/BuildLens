@@ -45,8 +45,8 @@ test('diffSummary counts and per-kind deltas', () => {
 
 test('annotated tree sums before / delta per folder, sorts by change, hides unchanged', () => {
   const d = C.diffAssets(base, cur);
-  const tree = C.annotateTree(A.buildTree(d), { byChange: true });
-  assert.equal(tree.before, base.assets.reduce((s, a) => s + a.size, 0));
+  const tree = C.annotateTree(A.buildTree(C.orientDiff(d, true)), { byChange: true });
+  assert.equal(tree.other, base.assets.reduce((s, a) => s + a.size, 0));
   assert.equal(tree.delta, d.reduce((s, x) => s + x.delta, 0));
   (function check(n) {
     if (!n.children) return;
@@ -56,5 +56,20 @@ test('annotated tree sums before / delta per folder, sorts by change, hides unch
   })(tree);
   const changed = C.onlyChanges(tree);
   assert.equal(A.countFiles(changed), 4);
-  assert.equal(C.onlyChanges(C.annotateTree(A.buildTree(C.diffAssets(base, base)))), null);
+  assert.equal(C.onlyChanges(C.annotateTree(A.buildTree(C.orientDiff(C.diffAssets(base, base), true)))), null);
+});
+
+test('selecting the older build keeps the older → newer direction', () => {
+  const older = { ...base, time: 1 }, newer = { ...cur, time: 2 };
+  const [o, n] = C.chronological(newer, older);
+  assert.equal(o, older); assert.equal(n, newer);
+  const d = C.diffAssets(o, n);
+  const fromOld = Object.fromEntries(C.orientDiff(d, false).map((x) => [x.path, x]));
+  const model = fromOld['Assets/New/Model.fbx'];
+  assert.deepEqual([model.size, model.other, model.delta, model.status], [0, 5 * MB, 5 * MB, 'added']);
+  const sky = fromOld['Assets/AssetStoreAssets/Reversed Interactive/New Gen Urban/Textures/SkyBox.exr'];
+  assert.equal(sky.size, base.assets[0].size); assert.equal(sky.status, 'removed'); assert.ok(sky.delta < 0);
+  const t = C.annotateTree(A.buildTree(C.orientDiff(d, false)));
+  assert.equal(t.size, base.assets.reduce((s, a) => s + a.size, 0));
+  assert.equal(t.delta, d.reduce((s, x) => s + x.delta, 0));
 });
