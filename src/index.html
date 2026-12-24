@@ -41,6 +41,7 @@
         <div class="cmp-with" id="cmpWith"></div>
         <div class="cmp-total" id="cmpTotal"></div>
         <div class="cmp-span" id="cmpSpan"></div>
+        <div class="cmp-time" id="cmpTime"></div>
         <div class="hint" id="cmpCounts"></div>
         <div class="bars kinds" id="cmpKinds" title="Click a type to show only its changes · Ctrl+click to pick several"></div>
       </section>
@@ -122,6 +123,9 @@
     <div class="field check"><label><input type="checkbox" id="setTray"> Keep running in the tray when the window is closed</label>
       <div class="hint">BuildLens keeps watching Editor.log, so builds made while the window is closed are not lost.</div></div>
     <div class="field check"><label><input type="checkbox" id="setAutostart"> Start with Windows (in the tray)</label></div>
+    <div class="field"><label for="setKeep">History per game</label>
+      <select id="setKeep"><option value="0">Keep every build</option><option value="5">Keep the last 5 builds</option><option value="10">Keep the last 10 builds</option><option value="20">Keep the last 20 builds</option><option value="50">Keep the last 50 builds</option><option value="100">Keep the last 100 builds</option></select>
+      <div class="hint" id="setKeepHint"></div></div>
     <div class="field"><label>Editor.log</label><div class="mono" id="setLog"></div></div>
     <div class="field"><label>History is saved in</label><div class="mono" id="setData"></div></div>
     <div class="modal-foot"><button id="btnQuit" class="danger-ghost">Quit BuildLens</button><div class="spacer"></div><button class="primary" id="setClose">Close</button></div>
@@ -148,6 +152,13 @@
     <div class="ex-opts">
       <button class="ex-opt" id="exHtml"><b>HTML report</b><span>Treemap, checks and the largest assets in one page you can share.</span></button>
       <button class="ex-opt" id="exCsv"><b>CSV</b><span>Every asset with size, type and flags, for Excel or Sheets.</span></button>
+    </div>
+    <div id="exCmp" hidden>
+      <h4 class="ex-sub">Comparison <span class="hint" id="exCmpTxt"></span></h4>
+      <div class="ex-opts">
+        <button class="ex-opt" id="exCmpHtml"><b>Comparison HTML</b><span>Total change, changes by type, every changed file and build step times.</span></button>
+        <button class="ex-opt" id="exCmpCsv"><b>Comparison CSV</b><span>Every file with its size in both builds and the change.</span></button>
+      </div>
     </div>
     <div class="modal-foot"><div class="spacer"></div><button id="exCancel">Cancel</button></div>
   </div>

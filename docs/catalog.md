@@ -50,23 +50,23 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 
 ## `src/history.js` (pure)
 `summarize(build)`, `mergeIndex(index, builds)` → `{index, fresh}` (skips `index.deleted`), `emptyIndex()`,
-`removeBuilds(index, ids)`, `failedBuilds(index, project)`, `MAX_DELETED`, `projects(index)`, `buildFile(id)`.
+`removeBuilds(index, ids)`, `pruneIds(index, keep, protect)`, `failedBuilds(index, project)`, `MAX_DELETED`, `projects(index)`, `buildFile(id)`.
 
 ## `src/compare.js` (pure) – build comparison
 `diffAssets(base, cur)` → one entry per path `{path, kind, size, before, delta, status}` (status added / removed /
 grown / shrunk / same; sizes summed per path) · `diffSummary(base, cur, diffs)` → totals, counts and `byKind` ·
-`chronological(a, b)` → [older, newer] · `orientDiff(diffs, selectedIsNewer)` → entries with `size` = viewed build,
+`chronological(a, b)` → [older, newer] · `diffSteps(older, newer)` → step entries in diffAssets shape (`size` / `before` = ms) · `orientDiff(diffs, selectedIsNewer)` → entries with `size` = viewed build,
 `other` = compared build, delta / status still older → newer · `annotateTree(node, {byChange})` adds `other` / `delta`
 to a `buildTree` result (optionally sorted by |delta|) ·
 `onlyChanges(node)` drops unchanged leaves and empty folders (null when nothing changed).
 
 ## `src/export.js` (pure)
-`toCSV(build, an)`, `toHTML(build, an, tree, colors)`, `assetFlags(an)` (path → flag labels, also used by the UI).
+`toCSV(build, an)`, `toHTML(build, an, tree, colors)`, `compareCSV(older, newer, diffs)`, `compareHTML(older, newer, diffs, sum, steps, colors)`, `signedBytes(n)`, `assetFlags(an)` (path → flag labels, also used by the UI).
 
 ## `src/app.js` (UI) – main pieces
 `S` state · storage (`readJSON`, `writeJSON`, `loadBuild`, `addBuilds`, `saveSettings`) · log (`importFile`,
 `pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `makeTree`, `defaultExpanded`, `rebuildTree`, `toggleKind`, `projectRoot`,
-`scanProject`, `resolveBase`) · compare (`renderBaseSelect`, `renderCompare`, `setOnlyChanged`, `cmpLabels`, `shortDate`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
+`scanProject`, `resolveBase`) · storage also `dropBuilds(ids)` (index + files, used by delete and prune), `pruneHistory()` · `openExport`, `keepHint` · compare (`renderBaseSelect`, `renderCompare`, `setOnlyChanged`, `cmpLabels`, `shortDate`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`, `COLS.stepsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
 `drawSunburst` / `drawTreemap`, `renderCrumbs`, `renderTable`, `drawRows`) · tree view (`drawTreeRows`,
 `toggleTreeRow`, `treeKey`, `pickTreeRow`, `TV_H`) · sunburst (`sunburstGeom`, `sunburstList`, `SUN_LIST_W`) · `COLS` table column specs per tab · `selectAsset` · deleting (`openDelete`, `deleteBuilds`) · tree columns (`TV_DEF` keyed specs, `treeWidths` with 0.3 array migration, `treeCols`, `applyTreeCols` builds `#tvHead`,
 `wireTreeCols`) · `doExport` · `toast`, `status`.

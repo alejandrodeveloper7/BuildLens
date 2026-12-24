@@ -228,6 +228,8 @@ test('formatting', () => {
   assert.equal(A.fmtBytes(2.4 * 1024 ** 3), '2.4 GB');
   assert.equal(A.fmtDuration(121034), '2m 01s');
   assert.equal(A.fmtDuration(4000), '4s');
+  assert.equal(A.fmtDuration(420), '0.4s');
+  assert.equal(A.fmtDuration(0), '0s');
   assert.equal(A.fmtPct(1, 4), '25.0%');
 });
 
@@ -278,4 +280,14 @@ test('deleting builds: gone from the index and never imported again', () => {
   const old = { version: 1, builds: [], projects: {} };
   assert.equal(H.mergeIndex(old, [mk('b1', 'Failure')]).fresh.length, 1);
   assert.deepEqual(H.removeBuilds(old, ['x']).deleted, ['x']);
+});
+
+test('pruneIds keeps the newest N builds of each game', async () => {
+  const H = await import('../src/history.js');
+  const b = (id, project, time) => ({ id, project, time });
+  const index = { builds: [b('a1', 'a', 1), b('a2', 'a', 2), b('a3', 'a', 3), b('b1', 'b', 1), b('a4', 'a', 4)] };
+  assert.deepEqual(H.pruneIds(index, 2), ['a1', 'a2']);
+  assert.deepEqual(H.pruneIds(index, 2, ['a1']), ['a2']);
+  assert.deepEqual(H.pruneIds(index, 0), []);
+  assert.deepEqual(H.pruneIds(index, 10), []);
 });
