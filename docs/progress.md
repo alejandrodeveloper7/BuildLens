@@ -1,6 +1,7 @@
 # Progress
 
-## State (v0.4.0, 2026-12-23)
+## State (v0.5.0, 2026-12-24)
+v0.5: comparison easier to read (user feedback: "+224 MB" needed thinking) and a clickable "Compared with" card.
 v0.4: build comparison. "vs" selector next to the build list: no comparison, previous build, or a specific build of the same game.
 v0.3: resizable tree view columns and removing builds from the history (user feedback after using 0.2 on a 4K monitor).
 v0.2: three views (Tree, Sunburst, Treemap) and a type filter, after the user found treemap navigation slow.
@@ -23,6 +24,13 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Export HTML (static SVG treemap) and CSV.
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 - Automatic release: a new version on main creates tag + GitHub Release (D-015).
+
+## Done in 0.5
+- Changes always read from the older build to the newer one, whichever build is selected (D-022).
+- Size columns are named by build date (older first, the viewed build in bold) instead of Size / Before.
+- Change shown as ▲ (grew, red) / ▼ (shrank, green); the card says "Grew / Shrank X MB (±%)" and "from <date> to <date>".
+- Click the "Compared with" card: only changes, in the tree and the Assets table (same state as the
+  "Only changes" checkbox). Click a type in the card: only that type's changes (Ctrl+click for several).
 
 ## Done in 0.4
 - Compare a build with the previous successful build of the same game, or one picked in the "vs" list (saved
