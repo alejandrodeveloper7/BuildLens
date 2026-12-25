@@ -1,16 +1,78 @@
 # BuildLens
 
-See what takes space in your Unity builds. BuildLens reads Unity's `Editor.log` after each build and shows a
-tree, sunburst or treemap view of the build, the largest assets, heavy textures (uncompressed or oversized) and duplicate files,
-with a history of builds per game.
+![BuildLens comparing two Windows builds of a Unity game in the Tree view](docs/screenshot.png)
 
-- Portable Windows 11 app (Tauri 2, ~5 MB), dark theme, no install.
-- Keeps watching `Editor.log` from the tray, so every build is recorded.
-- Works with Unity 6 (tested with 6000.0 logs for Windows and Android builds).
-- Optional Unity Editor script (`src/unity/BuildLensReport.cs`, installed from the app) for exact sizes of every
-  asset from Unity's BuildReport, and Addressables groups / bundles.
-- Classic AssetBundle folders (Open › AssetBundles folder).
+BuildLens shows what takes space in your Unity builds, and what changed since the last one. It is a portable Windows app that reads Unity's `Editor.log` after every build, and you can explore each build as a tree, a sunburst or a treemap. It also finds heavy textures and duplicate files, and keeps a history of builds for each game. It is a desktop app built with Tauri 2 and vanilla JavaScript.
 
-Download the latest `BuildLens-X.Y.Z-portable-win64.zip` from Releases. Usage notes: `packaging/README.txt`.
+**Download:** get the latest `BuildLens-<version>-portable-win64.zip` from [Releases](../../releases), unzip it and run `BuildLens.exe`. There is nothing to install and no Unity plugin is required. Build in Unity as usual and the build appears in BuildLens on its own.
 
-Development: `npm test` (Node 22, no install). Project rules: `CLAUDE.md`. Docs: `docs/`.
+## Features
+
+- **Automatic, from the tray:**
+  - BuildLens watches `Editor.log` and saves every build Unity finishes, failed ones included, grouped by game (Unity project).
+  - Closing the window keeps it in the tray, so builds made while it is hidden are not lost. It can start with Windows.
+- **Three views of a build:**
+  - **Tree** (the default, like WizTree): folders largest first, with a share bar, size, file count and share of the build. You can move with the keyboard and resize the columns.
+  - **Sunburst:** rings per folder level. Click to zoom in, and click the centre to go back.
+  - **Treemap:** nested rectangles sized by bytes.
+  - Group by folders or by asset type. Each type has its own colour.
+- **Type filter:** click a type in "By type" (Textures, Meshes, Audio…) and every view and table shows only that type. Ctrl+click picks several types.
+- **Checks:**
+  - **Heavy textures:** uncompressed, larger than 2048 px in the build, or simply huge. BuildLens reads the import settings in the project's `.meta` files, including per-platform overrides, and the real image size.
+  - **Duplicates:** the same file at several paths, confirmed by content hash, with the space it wastes. Package files are read from `Library/PackageCache`.
+  - **Build steps** with their timings, and the **errors** of failed builds.
+- **Compare builds:**
+  - Pick the previous build, or any earlier build of the same game. Changes always read from the older build to the newer one: ▲ grew, ▼ shrank, plus NEW and REMOVED files.
+  - Click the "Compared with" card to see only what changed, in the tree and in the table.
+  - The summary shows the total change ("Shrank 36.1 MB"), the counts of new, removed, bigger and smaller files, the types that changed most, and the build time per step.
+- **History:**
+  - Remove single builds or all failed builds of a game. Removed builds are not imported again.
+  - Optionally keep only the last N builds of each game.
+- **Exact sizes (optional Unity script):** one click installs `BuildLensReport.cs` in the project. After each build it saves Unity's own BuildReport to `%LOCALAPPDATA%\BuildLens\reports`. BuildLens attaches it to the build, which then lists every asset with its exact size, including what the log leaves "not itemized". Without the script everything still works from the log.
+- **Addressables and AssetBundles:**
+  - With the script installed, each Addressables build appears with its groups, bundles and assets. Assets packed into more than one bundle are flagged as duplicates.
+  - Classic AssetBundles: Open › "AssetBundles folder" shows every bundle with its size and its assets.
+- **Export:**
+  - A standalone HTML report (treemap, checks, largest assets) or a CSV.
+  - A comparison of two builds as HTML or CSV.
+- **Private and offline:** everything stays on your PC. History and settings are saved in `BuildLens_data` next to the exe, or in `%APPDATA%\BuildLens` when that folder is not writable.
+
+Requirements: Windows 10 or 11 with Microsoft Edge WebView2, which Windows 11 already includes. BuildLens is tested with Unity 6 (6000.0) logs for Windows and Android builds, and recognises the other build targets. The .exe is not signed, so SmartScreen may warn the first time. Choose "More info" and then "Run anyway".
+
+Limits: sizes from `Editor.log` are uncompressed, as Unity reports them, and exact sizes need the optional script. Classic AssetBundles show sizes per bundle, not per asset, because Unity records nothing finer. The Addressables support has not been tested on many projects yet.
+
+## Project layout
+
+Read [`CLAUDE.md`](CLAUDE.md) before changing code. The project documentation lives in [`docs/`](docs/): progress, architecture, catalog, decisions and mistakes.
+
+- `src/`: the web side, with no JavaScript dependencies.
+  - Pure modules (no DOM, no Tauri, tested with Node):
+    - `report.js`: the `Editor.log` parser (Build Report, utp lines, project path, incremental reading).
+    - `assets.js`: classification, trees, texture checks, duplicates and formatting.
+    - `treemap.js`: treemap and sunburst layouts.
+    - `history.js`: the build history index.
+    - `compare.js`: build comparison.
+    - `buildreport.js`: reports from the Unity script, Addressables and AssetBundle manifests.
+    - `export.js`: HTML and CSV.
+  - `app.js`, `index.html`, `styles.css`: the interface and its state.
+  - `unity/BuildLensReport.cs`: the optional Unity Editor script. Addressables is reached by reflection, so the script compiles in any project.
+- `src-tauri/`: the native Rust side. It handles file access, the log watcher thread, the tray, autostart and the single instance. It also holds the Windows manifest and the exe metadata.
+- `tests/`: `node:test` suites, with trimmed real Unity logs in `tests/fixtures/`.
+- `packaging/README.txt`: the usage notes shipped in the zip.
+
+## Releases
+
+Every push to `main` is built by GitHub Actions on Windows (`.github/workflows/build-release.yml`). The workflow runs the tests, checks the version and the exe metadata, and builds with MSVC. If the version has no tag yet, it creates the tag and publishes a Release with `BuildLens-<version>-portable-win64.zip`.
+
+To ship a version, bump it in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and the `assemblyIdentity` in `src-tauri/windows-app-manifest.xml` (as `X.Y.Z.0`), then merge into `main`. CI fails if they differ.
+
+## Building on Windows
+
+1. Install [Rust](https://rustup.rs) with the Visual Studio Build Tools ("Desktop development with C++" workload).
+2. In `src-tauri`, run `cargo run` to start the app, or `cargo build --release` for the final executable (`src-tauri/target/release/buildlens.exe`). The web side in `src/` needs no build step: it is embedded as it is.
+
+A compile check also works on Linux: `cargo check --target x86_64-pc-windows-gnu` in `src-tauri`, which needs `gcc-mingw-w64-x86-64`.
+
+## Tests
+
+- `npm test` (Node 22, nothing to install): the parser against real Windows and Android logs, plus analysis, comparison, history, export, Unity script reports and bundles.
