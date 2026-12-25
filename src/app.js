@@ -156,6 +156,13 @@ async function scanReports() {
     let changed = false, touched = null;
     for (const f of files) {
       const text = await inv('read_text', { path: pj(S.logs.reports, f.name) }).catch(() => null);
+      const addr = text && BR.parseAddressables(text);
+      if (addr) {
+        const nb = BR.addressablesToBuild(addr);
+        seen[f.name] = nb.id; changed = true;
+        if ((await addBuilds([nb])).length) touched = nb.id;
+        continue;
+      }
       const r = text && BR.parseReport(text);
       if (!r) { seen[f.name] = '-'; changed = true; continue; }
       const id = BR.matchReport(r, S.index.builds);
@@ -190,6 +197,7 @@ async function scanReports() {
 async function scriptState() {
   const b = S.build;
   if (!b) return 'noproject';
+  if (isBundles(b)) return 'none';
   if (b.report) return 'report';
   const root = await projectRoot(b);
   if (!root) return 'noproject';
@@ -201,7 +209,7 @@ async function renderScript() {
   const st = await scriptState();
   if (id !== S.build?.id) return;
   el.dataset.state = st;
-  el.innerHTML = st === 'report'
+  el.innerHTML = st === 'none' ? '' : st === 'report'
     ? `<span class="badge exact" title="Sizes from Unity's BuildReport, saved by the BuildLens script">Exact sizes</span>`
     : st === 'installed'
       ? '<span class="hint">Unity script installed: the next build will have exact sizes.</span>'
@@ -262,8 +270,8 @@ function analyze(build, base = null) {
   const b = { ...build, assets };
   const an = {
     build: b, assets,
-    textures: A.analyzeTextures(assets, build.platform),
-    duplicates: A.duplicateCandidates(assets),
+    textures: build.kind === 'assetbundles' ? [] : A.analyzeTextures(assets, build.platform),   // a whole bundle is not a texture
+    duplicates: isBundles(build) ? A.duplicatesBySource(assets) : A.duplicateCandidates(assets),
     scan: { state: 'idle' },
     base: null, diff: null, diffSum: null, newer: true,
   };
@@ -287,7 +295,7 @@ async function resolveBase(build) {
   const mode = S.settings.compare;
   if (mode === 'off' || build.result !== 'Success') return null;
   const key = R.projectKey(build.projectPath);
-  const ok = (x) => x && x.project === key && x.id !== build.id && x.result === 'Success';
+  const ok = (x) => x && x.project === key && x.id !== build.id && x.result === 'Success' && sameKind(x, build);
   let pick = null;
   if (mode === 'pick') pick = S.index.builds.find((x) => x.id === S.baseId && ok(x));
   if (!pick) {   // 'previous', or the picked build is gone: the newest older successful build
@@ -349,6 +357,7 @@ async function projectRoot(build) {
 
 /** Read .meta files, image headers and hashes from the project to refine the checks. */
 async function scanProject(build, an, token) {
+  if (isBundles(build)) { an.scan = { state: 'bundles' }; renderSide(); return; }   // bundle paths aren't project files
   const root = await projectRoot(build);
   if (token !== S.token) return;
   if (!root) { an.scan = { state: 'none' }; renderSide(); return; }
@@ -398,9 +407,14 @@ async function scanProject(build, an, token) {
 // ---------------- rendering ----------------
 function renderAll() { renderSelectors(); renderSide(); renderCrumbs(); renderMap(); renderTable(); renderStatus(); }
 
+/** Addressables / AssetBundles build (bundle contents), not a player build. */
+function isBundles(b) { return !!b && !!BR.BUNDLE_KINDS[b.kind]; }
+function sameKind(a, b) { return (a.kind || 'player') === (b.kind || 'player'); }
+
 function buildLabel(b) {
   const d = b.time ? new Date(b.time).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No date';
-  return `${d} · ${b.platform} · ${b.result === 'Success' ? A.fmtBytes(b.completeSize) : '✕ ' + (b.result === 'Failure' ? 'Failed' : b.result)}`;
+  const kind = BR.BUNDLE_KINDS[b.kind];
+  return `${d} · ${kind ? (b.kind === 'addressables' ? `${kind} ${b.platform}` : kind) : b.platform} · ${b.result === 'Success' ? A.fmtBytes(b.completeSize) : '✕ ' + (b.result === 'Failure' ? 'Failed' : b.result)}`;
 }
 
 function renderSelectors() {
@@ -421,7 +435,7 @@ function renderSelectors() {
 
 function renderBaseSelect() {
   const sel = $('selBase'), b = S.build;
-  const others = b ? S.index.builds.filter((x) => x.project === S.project && x.id !== b.id && x.result === 'Success') : [];
+  const others = b ? S.index.builds.filter((x) => x.project === S.project && x.id !== b.id && x.result === 'Success' && sameKind(x, b)) : [];
   sel.disabled = !b || b.result !== 'Success' || !others.length;
   const base = S.an?.base;
   sel.innerHTML = `<option value="off">No comparison</option><option value="previous">Previous build</option>`
@@ -488,11 +502,15 @@ function renderSide() {
   if (!b) return;
   const ok = b.result === 'Success';
   $('sumSize').textContent = ok ? A.fmtBytes(b.completeSize) : 'Build failed';
-  $('sumPlatform').textContent = b.platform;
+  $('sumPlatform').textContent = isBundles(b) ? (b.kind === 'addressables' ? `Addressables · ${b.platform}` : 'AssetBundles') : b.platform;
   $('sumResult').textContent = ok ? 'Success' : b.result === 'Failure' ? 'Failed' : b.result;
   $('sumResult').className = 'badge ' + (ok ? 'ok' : 'fail');
   const date = b.time ? new Date(b.time).toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Date unknown';
-  $('sumMeta').innerHTML = `${esc(date)}<br>Unity ${esc(b.editorVersion || '?')} · took ${esc(A.fmtDuration(b.durationMs))}`;
+  $('sumMeta').innerHTML = isBundles(b)
+    ? `${esc(date)}<br>${b.bundles.length} bundle${b.bundles.length === 1 ? '' : 's'} · ${esc(A.fmtBytes(b.outputSize))} on disk`
+      + (b.kind === 'addressables' ? ` · ${new Set(b.bundles.map((x) => x.group)).size} group${new Set(b.bundles.map((x) => x.group)).size === 1 ? '' : 's'}` : '')
+      + `<br><span class="hint">${b.kind === 'addressables' ? 'Sizes are uncompressed (serialized + streamed data).' : 'Bundle file sizes. Unity does not record sizes per asset for classic AssetBundles.'}</span>`
+    : `${esc(date)}<br>Unity ${esc(b.editorVersion || '?')} · took ${esc(A.fmtDuration(b.durationMs))}`;
   renderScript();
 
   // by type
@@ -533,7 +551,9 @@ function renderSide() {
 
   // project
   const root = sc.root || S.settings.roots[S.project] || b.projectPath;
-  $('projPath').innerHTML = sc.state === 'none'
+  $('projPath').innerHTML = sc.state === 'bundles'
+    ? `${esc(b.folder || root || '')}<br><span class="hint">${b.kind === 'addressables' ? 'Duplicates: assets packed into more than one bundle.' : 'Project checks do not apply to bundle files.'}</span>`
+    : sc.state === 'none'
     ? `<span class="warn">Folder not found:</span> ${esc(b.projectPath || 'unknown')}<br><span class="hint">Use “Project folder” to point to it. Texture and duplicate checks are estimates until then.</span>`
     : sc.state === 'error' ? `${esc(root)}<br><span class="warn">${esc(sc.error)}</span>`
     : `${esc(root || '')}${sc.state === 'done' && sc.found < sc.total ? `<br><span class="hint">${sc.total - sc.found} file(s) of this build are no longer in the project (moved or deleted since the build).</span>` : ''}`
@@ -750,7 +770,7 @@ function drawTreeRows() {
     const gone = cmp && !n.size && n.other > 0;   // not in the build being viewed
     html += `<div class="tv-row${r.open ? ' open' : ''}${sel ? ' sel' : ''}${gone ? ' gone' : ''}" data-i="${i}">`
       + `<span class="tv-name" style="padding-left:${r.depth * 18}px"><i class="tv-tw${n.children ? ' has' : ''}"></i>`
-      + `<i class="sw" style="background:${col}"></i><span class="nm" title="${esc(n.asset ? n.asset.path : r.key)}">${esc(n.name)}</span>`
+      + `<i class="sw" style="background:${col}"></i><span class="nm" title="${esc(n.asset ? assetTitle(n.asset) : r.key)}">${esc(n.name)}</span>`
       + (f ? `<span class="flag" title="${esc(f.join(' · '))}">● ${esc(f[0])}</span>` : '') + '</span>'
       + `<span class="tv-bar"><i style="width:${(100 * share).toFixed(2)}%;background:${col}"></i><b>${(100 * share).toFixed(1)}%</b></span>`
       + (cmp ? (an.newer ? cell(n.other) + cell(n.size, 1) : cell(n.size, 1) + cell(n.other)) + `<span class="n">${deltaHTML(n.delta, n.asset?.status)}</span>`
@@ -1146,7 +1166,10 @@ function wire() {
     if (first) selectBuild(first.id);
   };
   $('selBuild').onchange = () => selectBuild($('selBuild').value);
-  $('btnOpenLog').onclick = openLogDialog;
+  $('btnOpenLog').onclick = () => { $('openModal').hidden = false; };
+  $('openLog').onclick = openLogDialog;
+  $('openBundles').onclick = openBundlesDialog;
+  $('openCancel').onclick = () => { $('openModal').hidden = true; };
   $('btnDelBuild').onclick = openDelete;
   $('selBase').onchange = async () => {
     const v = $('selBase').value;
@@ -1278,7 +1301,7 @@ function wire() {
 
   window.addEventListener('keydown', (e) => {
     const inField = e.target.matches('input, select');
-    if (e.key === 'Escape') { $('settingsModal').hidden = true; $('exportModal').hidden = true; $('deleteModal').hidden = true; }
+    if (e.key === 'Escape') { $('openModal').hidden = true; $('settingsModal').hidden = true; $('exportModal').hidden = true; $('deleteModal').hidden = true; }
     if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); openLogDialog(); }
     if (e.ctrlKey && e.key.toLowerCase() === 'e' && S.build) { e.preventDefault(); openExport(); }
     if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('filter').focus(); $('filter').select(); }
@@ -1299,7 +1322,42 @@ function applySplit() {
   $('tableWrap').style.flex = `${1 - S.settings.split}`;
 }
 
+function assetTitle(a) {
+  if (a.contains) return `${a.bundle} · ${a.contains.length} asset${a.contains.length === 1 ? '' : 's'}\n${a.contains.slice(0, 25).join('\n')}${a.contains.length > 25 ? '\n…' : ''}`;
+  if (a.src) return `${a.src}\nBundle: ${a.bundle}${a.implicit ? ' (implicit: pulled in as a dependency)' : ''}${a.address ? `\nAddress: ${a.address}` : ''}`;
+  return a.path;
+}
+
+/** Classic AssetBundles: read every .manifest in a build output folder (D-026). */
+async function openBundlesDialog() {
+  $('openModal').hidden = true;
+  const d = await T.dialog.open({ directory: true });
+  if (!d) return;
+  try {
+    const entries = await inv('list_dir', { path: d });
+    const files = new Map(entries.filter((e) => !e.dir).map((e) => [e.name, e]));
+    const bundles = [];
+    let time = 0;
+    for (const e of entries) {
+      if (e.dir || !e.name.endsWith('.manifest')) continue;
+      const name = e.name.slice(0, -'.manifest'.length), file = files.get(name);
+      if (!file) continue;
+      const manifest = BR.parseManifest(await inv('read_text', { path: pj(d, e.name) }));
+      if (!manifest) continue;
+      bundles.push({ name, size: file.size, manifest });
+      time = Math.max(time, file.mtime);
+    }
+    if (!bundles.length) { toast('No AssetBundles found there. Pick the folder with the bundles and their .manifest files.', true); return; }
+    const nb = BR.assetBundlesToBuild({ folder: d, projectPath: S.build?.projectPath || null, time, bundles }, A.kindOf);
+    await addBuilds([nb]);
+    renderSelectors(); renderStatus();
+    await selectBuild(nb.id);
+    toast(`Read ${bundles.length} AssetBundle${bundles.length === 1 ? '' : 's'}${S.build?.projectPath ? ` into ${R.projectName(S.build.projectPath)}` : ''}.`);
+  } catch (e) { toast(`Couldn't read the AssetBundles: ${e}`, true); }
+}
+
 async function openLogDialog() {
+  $('openModal').hidden = true;
   const p = await T.dialog.open({ filters: [{ name: 'Unity log', extensions: ['log', 'txt'] }, { name: 'All files', extensions: ['*'] }] });
   if (p) await openLog(p);
 }

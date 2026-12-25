@@ -23,6 +23,8 @@ Unity Editor ──writes──▶ %LOCALAPPDATA%\Unity\Editor\Editor.log  (+ Ed
 Optional: Unity Editor script BuildLensReport.cs ──JSON──▶ %LOCALAPPDATA%\BuildLens\reports
            list_dir + read_text (every 5 s) ──▶ buildreport.js parseReport / matchReport
            ──▶ applyReport on the Editor.log build (or reportToBuild) ──▶ history
+           addr-*.json (Addressables layout) ──▶ addressablesToBuild ──▶ history (kind 'addressables')
+Open › AssetBundles folder: list_dir + read_text(.manifest) ──▶ parseManifest / assetBundlesToBuild (kind 'assetbundles')
 ```
 
 ## Layers

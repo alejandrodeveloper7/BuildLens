@@ -137,3 +137,15 @@ the app keeps working without the script. Details:
   the start or the end). Unmatched after 3 min → a build of its own (`r-<guid>`).
 Rejected: reading `Library/LastBuild.buildreport` from BuildLens (binary Unity asset), a UPM package (more setup
 for one file), replacing the log parser (would lose failed builds).
+
+**D-026 · 2026-12-25 · Bundles as builds of another kind**
+Addressables layouts and AssetBundle folders become entries in the same history (`kind` 'addressables' /
+'assetbundles') with asset paths `<group>/<bundle>/<asset>`, so tree, sunburst, treemap, table, comparison and
+export work unchanged. Details:
+- Addressables data is read inside Unity through the public `BuildLayout` API by reflection, not by parsing
+  `buildlayout.json` in BuildLens: that file uses `[SerializeReference]` ids and changes between package versions.
+  Reflection keeps the script compiling in projects without Addressables.
+- The script turns on "Debug Build Layout" because the layout is not written otherwise (slightly slower builds).
+- Classic AssetBundles have no per-asset sizes anywhere, so each bundle is one entry; reading the folder's
+  `.manifest` files needs no Unity script.
+Rejected: a separate "bundles" screen (duplicated UI), estimating per-asset sizes for classic bundles (misleading).

@@ -93,3 +93,102 @@ export function matchReport(r, builds) {
   }
   return best;
 }
+
+// ---------------- Addressables and AssetBundles (D-026) ----------------
+export const ADDR_FORMAT = 'buildlens-addressables';
+export const ADDR_VERSION = 1;
+/** Build kinds besides player builds. Their assets are bundle contents, paths `<group>/<bundle>/<asset>`. */
+export const BUNDLE_KINDS = { addressables: 'Addressables', assetbundles: 'AssetBundles' };
+
+/** Parse an Addressables layout saved by the Unity script. Null when it isn't one. */
+export function parseAddressables(text) {
+  let r;
+  try { r = JSON.parse(text); } catch { return null; }
+  if (!r || r.format !== ADDR_FORMAT || !(r.version >= 1) || r.version > ADDR_VERSION) return null;
+  r.groups = (Array.isArray(r.groups) ? r.groups : []).map((g) => ({
+    name: String(g.name || 'Group'),
+    bundles: (Array.isArray(g.bundles) ? g.bundles : []).map((b) => ({
+      name: String(b.name || 'bundle'), fileSize: b.fileSize || 0, compression: b.compression || '',
+      dependencies: Array.isArray(b.dependencies) ? b.dependencies.filter(Boolean) : [],
+      assets: (Array.isArray(b.assets) ? b.assets : []).filter((a) => a && a.path),
+    })),
+  }));
+  return r;
+}
+
+/** Bundle info kept on a bundle build (`build.bundles`). */
+function bundleInfo(group, b) {
+  return { group, name: b.name, fileSize: b.fileSize || 0, compression: b.compression || '', dependencies: b.dependencies || [], assets: b.assets.length };
+}
+
+/** A build of kind 'addressables': one asset entry per asset per bundle (implicit ones flagged). */
+export function addressablesToBuild(r) {
+  const assets = [], bundles = [];
+  for (const g of r.groups) {
+    for (const b of g.bundles) {
+      bundles.push(bundleInfo(g.name, b));
+      for (const a of b.assets) {
+        assets.push({ size: a.size || 0, path: `${g.name}/${b.name}/${a.path.replace(/^Assets\//, '')}`, src: a.path, bundle: b.name, implicit: !!a.implicitAsset, address: a.address || '' });
+      }
+    }
+  }
+  const total = assets.reduce((s, a) => s + a.size, 0);
+  assets.sort((x, y) => y.size - x.size);
+  for (const a of assets) a.pct = total ? Math.round((1000 * a.size) / total) / 10 : 0;
+  return {
+    id: `a-${r.writtenAt || r.startedAt || 0}`, kind: 'addressables',
+    target: r.target, platform: BUILD_TARGETS[r.target] || r.platform || 'Unknown',
+    editorVersion: (r.unity || '').split(' ')[0] || null, projectPath: r.projectPath || null, projectSource: 'report',
+    result: 'Success', time: r.writtenAt || null, durationMs: r.durationMs ?? null, processId: null,
+    steps: [], categories: {}, totalUser: assets.filter((a) => a.src.startsWith('Assets/')).reduce((s, a) => s + a.size, 0),
+    completeSize: total, assets, errors: [], source: 'report',
+    bundles, outputSize: bundles.reduce((s, b) => s + b.fileSize, 0), packageVersion: r.packageVersion || '',
+  };
+}
+
+/**
+ * Parse a classic AssetBundle `.manifest` (YAML written by BuildPipeline.BuildAssetBundles).
+ * Returns null for the folder's main manifest (it lists bundles, not assets).
+ * @returns {{crc:string, assets:string[], dependencies:string[]}|null}
+ */
+export function parseManifest(text) {
+  if (/^AssetBundleManifest:/m.test(text)) return null;
+  const out = { crc: '', assets: [], dependencies: [] };
+  let list = null;
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.replace(/\s+$/, '');
+    let m;
+    if ((m = /^CRC:\s*(\d+)/.exec(line))) { out.crc = m[1]; list = null; continue; }
+    if (/^Assets:/.test(line)) { list = out.assets; if (/\[\]\s*$/.test(line)) list = null; continue; }
+    if (/^Dependencies:/.test(line)) { list = out.dependencies; if (/\[\]\s*$/.test(line)) list = null; continue; }
+    if (list && (m = /^- (.+)$/.exec(line))) { list.push(m[1].trim()); continue; }
+    if (/^\S/.test(line)) list = null;   // next top-level key
+  }
+  return out;
+}
+
+/**
+ * A build of kind 'assetbundles' from a bundle folder. Unity records no per-asset sizes for classic
+ * bundles, so each bundle is one entry (its file size), typed by the kind most of its assets have.
+ * @param {{folder:string, projectPath:string|null, time:number, bundles:{name:string, size:number, manifest:object}[]}} f
+ * @param {(path:string)=>string} kindOf from assets.js
+ */
+export function assetBundlesToBuild(f, kindOf) {
+  const total = f.bundles.reduce((s, b) => s + b.size, 0);
+  const assets = f.bundles.map((b) => {
+    const count = {};
+    for (const p of b.manifest.assets) { const k = kindOf(p); count[k] = (count[k] || 0) + 1; }
+    const kind = Object.entries(count).sort((x, y) => y[1] - x[1])[0]?.[0] || 'other';
+    return { size: b.size, pct: total ? Math.round((1000 * b.size) / total) / 10 : 0, path: `AssetBundles/${b.name}`, kind, bundle: b.name, contains: b.manifest.assets.slice(0, 500) };
+  }).sort((x, y) => y.size - x.size);
+  let h = 2166136261;
+  for (const c of `${f.folder}|${f.time}|${total}`) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return {
+    id: `b-${h.toString(16)}`, kind: 'assetbundles', target: null, platform: 'AssetBundles',
+    editorVersion: null, projectPath: f.projectPath || null, projectSource: 'folder',
+    result: 'Success', time: f.time || null, durationMs: null, processId: null,
+    steps: [], categories: {}, totalUser: null, completeSize: total, assets, errors: [], source: 'folder', folder: f.folder,
+    bundles: f.bundles.map((b) => ({ group: '', name: b.name, fileSize: b.size, compression: '', dependencies: b.manifest.dependencies, assets: b.manifest.assets.length })),
+    outputSize: total,
+  };
+}

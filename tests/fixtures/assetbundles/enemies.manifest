@@ -1,0 +1,27 @@
+ManifestFileVersion: 0
+UnityVersion: 6000.0.23f1
+CRC: 2747585634
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 5a2c0e1b9f3d4a6e8c7b1a2d3e4f5a6b
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 0b7e6d5c4b3a29181716151413121110
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 5a2c0e1b9f3d4a6e8c7b1a2d3e4f5a6b
+HashAppended: 0
+ClassTypes:
+- Class: 1
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/Bundles/Enemies/Zombie.prefab
+- Assets/Bundles/Enemies/Zombie_Albedo.png
+- Assets/Bundles/Enemies/Zombie_Normal.png
+- Assets/Bundles/Enemies/Zombie.fbx
+Dependencies:
+- C:/Proyectos Unity/Hemophobia repository/AssetBundles/shared
