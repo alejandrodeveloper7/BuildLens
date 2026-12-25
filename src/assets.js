@@ -79,7 +79,7 @@ export function packageResolver(embedded, cached) {
 
 /** Adds `kind` to each asset (returns new objects). */
 export function classify(assets) {
-  return assets.map((a) => ({ ...a, kind: kindOf(a.path) }));
+  return assets.map((a) => ({ ...a, kind: a.kind || kindOf(a.path) }));   // bundle entries may carry a kind
 }
 
 /** Bytes Unity counted in the build but did not list per asset (engine, code, native libs, headers). */
@@ -401,6 +401,17 @@ export function duplicateCandidates(assets) {
     g.get(k).push(a);
   }
   return groupsOut([...g.entries()], false);
+}
+
+/** Same source asset packed into several bundles (Addressables implicit duplicates). Confirmed by construction. */
+export function duplicatesBySource(assets) {
+  const g = new Map();
+  for (const a of assets) {
+    if (!a.src || !a.size) continue;
+    if (!g.has(a.src)) g.set(a.src, []);
+    g.get(a.src).push(a);
+  }
+  return groupsOut([...g.entries()], true);
 }
 
 /**

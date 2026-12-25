@@ -88,6 +88,7 @@ export function assetFlags(an) {
     if (t.heavy) add(t.asset.path, 'Heavy');
   }
   for (const d of an.duplicates) for (const a of d.assets) add(a.path, d.confirmed ? 'Duplicate' : 'Possible duplicate');
+  for (const a of an.assets || []) if (a.implicit) add(a.path, 'Implicit');
   return m;
 }
 

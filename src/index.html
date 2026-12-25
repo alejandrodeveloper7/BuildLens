@@ -19,7 +19,7 @@
     <select id="selBase" title="Compare this build with another build of the same game"></select>
   </div>
   <div class="tb-sep"></div>
-  <button id="btnOpenLog" title="Open an Editor.log file (Ctrl+O)"><i class="ic ic-open"></i>Open log</button>
+  <button id="btnOpenLog" title="Open an Editor.log or an AssetBundles folder (Ctrl+O opens a log)"><i class="ic ic-open"></i>Open</button>
   <div class="spacer"></div>
   <span class="watch" id="watch" title=""><i class="dot"></i><span id="watchText">Starting…</span></span>
   <button id="btnProject" title="Project folder of this game, used for texture and duplicate checks"><i class="ic ic-folder"></i>Project folder</button>
@@ -146,6 +146,18 @@
       <button class="ex-opt" id="delFailed"><b id="delFailedTitle">All failed builds</b><span id="delFailedTxt"></span></button>
     </div>
     <div class="modal-foot"><div class="spacer"></div><button id="delCancel">Cancel</button></div>
+  </div>
+</div>
+
+<!-- open -->
+<div class="modal-back" id="openModal" hidden>
+  <div class="modal">
+    <h3>Open</h3>
+    <div class="ex-opts">
+      <button class="ex-opt" id="openLog"><b>Editor.log</b><span>Read the player builds in a Unity log file (Ctrl+O).</span></button>
+      <button class="ex-opt" id="openBundles"><b>AssetBundles folder</b><span>A folder built with BuildPipeline.BuildAssetBundles: every bundle with its size and assets. Addressables builds come in on their own through the Unity script.</span></button>
+    </div>
+    <div class="modal-foot"><div class="spacer"></div><button id="openCancel">Cancel</button></div>
   </div>
 </div>
 

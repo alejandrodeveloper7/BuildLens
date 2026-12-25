@@ -1,6 +1,7 @@
 # Progress
 
-## State (v0.7.1, 2026-12-25)
+## State (v0.8.0, 2026-12-25)
+v0.8: Addressables (through the Unity script) and classic AssetBundle folders. **No real bundle build tested yet**: the user has no project with bundles right now.
 v0.7.1: package files are looked up in Library/PackageCache (the "N listed files no longer exist" warning counted every package file, M-011).
 v0.7: optional Unity Editor script for exact sizes from Unity's BuildReport. User tested 0.6 on Windows (tray, autostart, hidden builds, scan): all fine.
 v0.6: history cleanup (keep the last N builds per game), build step times in the comparison, comparison export.
@@ -27,6 +28,17 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Export HTML (static SVG treemap) and CSV.
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 - Automatic release: a new version on main creates tag + GitHub Release (D-015).
+
+## Done in 0.8
+- Unity script: `BuildLensAddressables` hooks `BuildScript.buildCompleted` by reflection (compiles without the package),
+  turns on "Debug Build Layout", opens the newest `buildlayout*.json` with `BuildLayout.Open` + `ReadFull` and saves
+  `addr-*.json` (groups, bundles with file size / compression / dependencies, explicit and implicit assets with
+  serialized + streamed size). Checked here with mcs + mono against fake Addressables types only.
+- App: Addressables reports become builds of kind `addressables` (paths `<group>/<bundle>/<asset>`); same source
+  asset in several bundles = confirmed duplicate; implicit assets flagged. Comparison only between builds of the same kind.
+- "Open" › "AssetBundles folder": reads `.manifest` files + bundle sizes → build of kind `assetbundles`
+  (one entry per bundle, typed by its main asset kind; no per-asset sizes exist for classic bundles).
+- Project and texture checks are skipped for bundle builds.
 
 ## Done in 0.7.1
 - Project scan resolves `Packages/<name>/…` to `Library/PackageCache/<name>@<version>/…` unless embedded, so
@@ -78,9 +90,9 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
   the table and the tab counts.
 
 ## Next steps
+- User, when a project has bundles: an Addressables build (check the `addr-*.json` appears and the field
+  names still match the Addressables version) and an AssetBundles folder. Fix from real data.
 - User: install the script, make a Windows and an Android build, check that both get "Exact sizes" and
   how much of "Not itemized" is left. Adjust matching if a report stays unmatched.
 - User's UX notes from real use (pending).
 - User test on Windows: tray, autostart, a real build while the app is hidden, project scan speed on big projects.
-- Extensions: Addressables / AssetBundles reports; optional Unity Editor script that exports the
-  BuildReport (exact compressed sizes, no log needed).

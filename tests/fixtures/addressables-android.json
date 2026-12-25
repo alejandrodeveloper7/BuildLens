@@ -1,0 +1,10 @@
+{"format":"buildlens-addressables","version":1,"unity":"6000.0.23f1","projectPath":"C:\\Proyectos Unity\\Hemophobia repository","platform":"Android","packageVersion":"2.3.1","target":13,"startedAt":1798211575160,"writtenAt":1798211587672,"durationMs":3200,
+"groups":[
+ {"name":"Default Local Group","bundles":[{"name":"defaultlocalgroup_assets_all_3f2a.bundle","compression":"LZ4","fileSize":3145728,"dependencies":["levels_assets_all_9c1e.bundle"],"assets":[
+   {"path":"Assets/Prefabs/Boss.prefab","address":"Boss","size":102400,"implicitAsset":false},
+   {"path":"Assets/Textures/Boss_Albedo.png","address":null,"size":5592405,"implicitAsset":true},
+   {"path":"Assets/Audio/Roar.wav","address":"Roar","size":1048576,"implicitAsset":false}]}]},
+ {"name":"Levels","bundles":[{"name":"levels_assets_all_9c1e.bundle","compression":"LZ4","fileSize":8388608,"dependencies":[],"assets":[
+   {"path":"Assets/Scenes/Level1.unity","address":"Level1","size":2097152,"implicitAsset":false},
+   {"path":"Assets/Textures/Boss_Albedo.png","address":null,"size":5592405,"implicitAsset":true}]}]}
+]}

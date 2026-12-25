@@ -39,6 +39,11 @@ How it works
   Unity's BuildReport to %LOCALAPPDATA%\BuildLens\reports and BuildLens uses it for that build
   ("Exact sizes" badge): every asset listed, including most of what the log leaves "not itemized".
   Delete the file from the project to stop it.
+- Addressables: with the Unity script installed, every Addressables build shows up as its own entry
+  ("Addressables · Android"): groups, bundles and assets with sizes; assets packed into more than one
+  bundle are flagged as duplicates. The script turns on Addressables "Debug Build Layout" for this.
+- AssetBundles (BuildPipeline.BuildAssetBundles): Open > AssetBundles folder. Shows every bundle with its
+  size; hover a bundle in the tree to see its assets.
 
 Sizes are uncompressed, as Unity reports them. Unity only writes the size report for player builds
 that finish (not for Addressables or AssetBundles).

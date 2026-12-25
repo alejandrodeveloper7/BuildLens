@@ -19,6 +19,7 @@ export function summarize(build) {
     assets: build.assets.length,
     errors: build.errors.length,
     source: build.source || 'log',
+    kind: build.kind || 'player',
   };
 }
 
