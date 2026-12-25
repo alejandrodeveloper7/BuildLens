@@ -55,7 +55,7 @@ test('reportToBuild makes a whole build when the log has none', () => {
   assert.equal(b.totalUser, 50331648 + 2097152);
   assert.equal(b.time, 1797766219000);
   const { index } = H.mergeIndex(H.emptyIndex(), [b]);
-  assert.equal(index.builds[0].project, 'c:/proyectos unity/hemophobia repository');
+  assert.equal(index.builds[0].project, 'c:/projects/hemophobia');
 });
 
 test('the Unity script writes the fields the app reads', () => {

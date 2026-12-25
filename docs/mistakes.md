@@ -24,9 +24,9 @@ Folders that the nested layout did not expand were drawn as dark containers with
 A "small" 512² texture of 1 MB is ~3 bytes/pixel, i.e. really uncompressed. Pick test sizes from real formats
 (DXT5/BC7 ≈ 1 B/px, RGBA32 = 4 B/px, ×4/3 with mips).
 
-**M-007 · Claude's sessions cannot push tags**
-`git push origin v0.1.0` is cut off by the session proxy and the API refuses ref creation. Don't rely on
-tags pushed from a session: the workflow creates the tag itself when a new version reaches `main` (D-015).
+**M-007 · Tags cannot be pushed from the cloud dev environment**
+`git push origin v0.1.0` is refused there, and so is creating the ref through the API. Don't rely on
+tags pushed from there: the workflow creates the tag itself when a new version reaches `main` (D-015).
 
 **M-008 · Comparing hover objects across redraws**
 Sunburst arcs (and treemap cells) are rebuilt on every draw, so `S.hover === cell` is never true after a redraw.

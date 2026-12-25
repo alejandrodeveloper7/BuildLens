@@ -2,11 +2,11 @@ VBCSCompilerServerWatchdog: watching VBCSCompiler (PID 11088)
 Built from '6000.3/staging' branch; Version is '6000.3.31f1 (52445af23368) revision 5391450'; Using compiler version '194234433'; Build Type 'Release'
 COMMAND LINE ARGUMENTS:
 -projectpath
-C:\Proyectos Unity\WeNeedHeroes Repository
-Successfully changed project path to: C:\Proyectos Unity\WeNeedHeroes Repository
-WorkingDir: C:/Proyectos Unity/WeNeedHeroes Repository
-[LAYOUT] About to save layout C:\Proyectos Unity\WeNeedHeroes Repository\UserSettings\Layouts\default-6000.dwlt
-[LAYOUT] About to save layout C:/Users/Usuario/AppData/Roaming/Unity/Editor-5.x/Preferences\Layouts\current\default-6000.dwlt
+C:\Projects\WeNeedHeroes
+Successfully changed project path to: C:\Projects\WeNeedHeroes
+WorkingDir: C:/Projects/WeNeedHeroes
+[LAYOUT] About to save layout C:\Projects\WeNeedHeroes\UserSettings\Layouts\default-6000.dwlt
+[LAYOUT] About to save layout C:/Users/dev/AppData/Roaming/Unity/Editor-5.x/Preferences\Layouts\current\default-6000.dwlt
 		Asset Database init time: 		1.176 seconds
 ##utp:{"type":"ProjectInfo","version":2,"phase":"Immediate","time":1797766853437,"processId":31100,"projectLoad":11.4816988,"projectInit":8.7239019,"templateInit":0.0,"packageManagerInit":0.197902,"assetDatabaseInit":1.1763721,"globalIlluminationInit":0.0044436,"assembliesLoad":0.5616284,"unityExtensionsInit":0.0258982,"assetDatabaseRefresh":5.1903388,"sceneOpening":2.6669155}
 ##utp:{"type":"EditorInfo","version":2,"phase":"Immediate","time":1797766853437,"processId":31100,"editorVersion":"6000.3.31f1 (52445af23368)","branch":"6000.3/staging","buildType":"Release","platform":"Windows"}
@@ -17,11 +17,11 @@ Start importing Assets/AssetStoreAssets/Polygon Arsenal/Prefabs/Combat/Gore/Red/
 Start importing Assets/AssetStoreAssets/Polygon Arsenal/Prefabs/Combat/Explosions/Magic/Lightning/LightningExplosionBlue.prefab using Guid(2b881798883cca7428d49471d484e5c9) (PrefabImporter) -> (artifact id: '92f725fa2682a349d25af6327260c2aa') in 0.0069169 seconds
 Start importing Assets/AssetStoreAssets/VFX_Klaus/Prefabs/Hyper Casual FX/HCFX_Flash_01.prefab using Guid(ed0da22508f7f5c449639019342ed67e) (PrefabImporter) -> (artifact id: 'cd1d7ce495fd36de192da603959e5d29') in 0.0040735 seconds
 Start importing Packages/com.unity.ai.navigation/Editor/ConversionSystem/converter_widget.uxml using Guid(aaa3e510761864dac9b71f85526490d6) (ScriptedImporter) -> (artifact id: '513c64dab5707446480ed9df18aebd67') in 0.005355 seconds
-[LAYOUT] About to save layout C:\Users\Usuario\Desktop\SuperDonut Temp\UserSettings\Layouts\default-6000.dwlt
-[LAYOUT] About to save layout C:/Users/Usuario/AppData/Roaming/Unity/Editor-5.x/Preferences\Layouts\current\default-6000.dwlt
+[LAYOUT] About to save layout C:\Projects\SuperDonut\UserSettings\Layouts\default-6000.dwlt
+[LAYOUT] About to save layout C:/Users/dev/AppData/Roaming/Unity/Editor-5.x/Preferences\Layouts\current\default-6000.dwlt
 ##utp:{"type":"ProjectInfo","version":2,"phase":"Immediate","time":1797766873381,"processId":20352,"projectLoad":203.85317750000002,"projectInit":200.7893456,"templateInit":0.0,"packageManagerInit":0.2360645,"assetDatabaseInit":9.403654,"globalIlluminationInit":0.0035185,"assembliesLoad":0.4673792,"unityExtensionsInit":0.0032902,"assetDatabaseRefresh":189.5876498,"sceneOpening":2.3072241}
 ##utp:{"type":"EditorInfo","version":2,"phase":"Immediate","time":1797766873381,"processId":20352,"editorVersion":"6000.0.23f1 (1c4764c07fb4)","branch":"6000.0/staging","buildType":"Release","platform":"Windows"}
-WorkingDir: C:/Users/Usuario/Desktop/SuperDonut Temp
+WorkingDir: C:/Projects/SuperDonut
 BuildPlayer: start building target 13
 Assets\AssetStoreAssets\Joystick Pack\Scripts\Editor\JoystickEditor.cs(7,31): error CS0246: The type or namespace name 'Editor' could not be found (are you missing a using directive or an assembly reference?)
 Assets\AssetStoreAssets\Joystick Pack\Scripts\Editor\JoystickEditor.cs(6,2): error CS0246: The type or namespace name 'CustomEditorAttribute' could not be found (are you missing a using directive or an assembly reference?)
@@ -101,7 +101,7 @@ Build Finished, Result: Failure.
 ##utp:{"type":"PlayerBuildInfo","version":2,"phase":"Immediate","time":1797766922024,"processId":20352,"steps":[{"description":"Preprocess Player","duration":160},{"description":"Prepare For Build","duration":2512},{"description":"ProducePlayerScriptAssemblies","duration":9145}],"duration":11817}
 Build completed with a result of 'Failed' in 12 seconds (11922 ms)
 -define:UNITY_EDITOR_64
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/ACG/Tools/Runtime/MeshCombiner/Scripts/Core/MeshAssetSaver.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/ACG/Tools/Runtime/MeshCombiner/Scripts/Core/MeshAssetSaver.cs' could not be found.
 -define:UNITY_2018_4_OR_NEWER
 "Assets/ACG/Tools/Editor/ServicesCreator/ServicesCreatorWindow.cs"
 Assets\ACG\Tools\Editor\MeshCombiner\MeshCombiner.cs(16,25): error CS0103: The name 'MeshAssetSaver' does not exist in the current context
@@ -112,7 +112,7 @@ Assets\ACG\Tools\Editor\MeshCombiner\MeshCombiner.cs(16,25): error CS0103: The n
 Assets\ACG\Tools\Editor\MeshCombiner\MeshCombiner.cs(23,13): error CS0103: The name 'MeshAssetSaver' does not exist in the current context
 BuildPlayer: start building target 13
 -define:UNITY_2023_1_OR_NEWER
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/ACG/Tools/Runtime/MeshCombiner/Scripts/Core/MeshAssetSaver.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/ACG/Tools/Runtime/MeshCombiner/Scripts/Core/MeshAssetSaver.cs' could not be found.
 -define:UNITY_2021_2_OR_NEWER
 Assets\AssetStoreAssets\Joystick Pack\Scripts\Editor\JoystickEditor.cs(7,31): error CS0246: The type or namespace name 'Editor' could not be found (are you missing a using directive or an assembly reference?)
 Assets\AssetStoreAssets\Joystick Pack\Scripts\Editor\VariableJoystickEditor.cs(7,2): error CS0246: The type or namespace name 'CustomEditorAttribute' could not be found (are you missing a using directive or an assembly reference?)
@@ -196,17 +196,17 @@ Build Finished, Result: Failure.
 ##utp:{"type":"PlayerBuildInfo","version":2,"phase":"Immediate","time":1797766987827,"processId":20352,"steps":[{"description":"Preprocess Player","duration":22},{"description":"Prepare For Build","duration":1730},{"description":"ProducePlayerScriptAssemblies","duration":1777}],"duration":3529}
 Build completed with a result of 'Failed' in 4 seconds (3573 ms)
 -r:"C:/Program Files/Unity/Hub/Editor/6000.0.23f1/Editor/Data/Managed/UnityEngine/UnityEngine.DSPGraphModule.dll"
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/JoystickEditor.cs' could not be found.
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/FloatingJoystickEditor.cs' could not be found.
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/VariableJoystickEditor.cs' could not be found.
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/DynamicJoystickEditor.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/JoystickEditor.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/FloatingJoystickEditor.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/VariableJoystickEditor.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/DynamicJoystickEditor.cs' could not be found.
 UnityEngine.Logger:LogWarning (string,object)
 BuildPlayer: start building target 13
 -r:"C:/Program Files/Unity/Hub/Editor/6000.0.23f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.ThreadPool.dll"
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/FloatingJoystickEditor.cs' could not be found.
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/DynamicJoystickEditor.cs' could not be found.
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/JoystickEditor.cs' could not be found.
-error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/VariableJoystickEditor.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/FloatingJoystickEditor.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/DynamicJoystickEditor.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/JoystickEditor.cs' could not be found.
+error CS2001: Source file 'C:\Projects\SuperDonut\Assets/AssetStoreAssets/Joystick Pack/Scripts/Editor/VariableJoystickEditor.cs' could not be found.
     starting compilation...
     After scriptable stripping: 24
     starting compilation...
@@ -218,8 +218,8 @@ error CS2001: Source file 'C:\Users\Usuario\Desktop\SuperDonut Temp\Assets/Asset
 [ 61/298    0s] WriteText Library/Bee/artifacts/csharpactions/UnityEngine.AndroidJNIModule-FeaturesChecked.txt_x3ln.info
 [ 465/1428  1s] C_Android_arm64 Library/Bee/artifacts/Android/d8kzr/h4grg4ubk6aa.o
 [ 865/1428  2s] C_Android_arm32 Library/Bee/artifacts/Android/iz17e/ap4yq0elbcmr.o
-[1265/1428  0s] CopyFiles C:/Users/Usuario/Desktop/SuperDonut Temp/Library/Bee/Android/Prj/IL2CPP/Il2CppBackup/il2cppOutput/System.Xml__1.cpp
-WorkingDir: C:/Users/Usuario/Desktop/SuperDonut Temp/Library/Bee/Android/Prj/IL2CPP/Gradle\launcher
+[1265/1428  0s] CopyFiles C:/Projects/SuperDonut/Library/Bee/Android/Prj/IL2CPP/Il2CppBackup/il2cppOutput/System.Xml__1.cpp
+WorkingDir: C:/Projects/SuperDonut/Library/Bee/Android/Prj/IL2CPP/Gradle\launcher
 -------------------------------------------------------------------------------
 Build Report
 Uncompressed usage by category (Percentages based on user generated assets only):

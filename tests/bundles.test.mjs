@@ -43,7 +43,7 @@ test('AssetBundle manifests: assets and dependencies, main manifest skipped', ()
   const m = BR.parseManifest(fx('assetbundles/enemies.manifest'));
   assert.equal(m.crc, '2747585634');
   assert.equal(m.assets.length, 4);
-  assert.deepEqual(m.dependencies, ['C:/Proyectos Unity/Hemophobia repository/AssetBundles/shared']);
+  assert.deepEqual(m.dependencies, ['C:/Projects/Hemophobia/AssetBundles/shared']);
   assert.deepEqual(BR.parseManifest(fx('assetbundles/shared.manifest')).dependencies, []);
   assert.equal(BR.parseManifest(fx('assetbundles/AssetBundles.manifest')), null);
   assert.equal(BR.parseManifest(fx('assetbundles/enemies.manifest').replace(/\n/g, '\r\n')).assets.length, 4);

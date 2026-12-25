@@ -218,7 +218,7 @@ test('CSV and HTML export', () => {
   assert.equal(lines.length, assets.length + 1);
   assert.ok(lines[0].includes('Path') && lines[1].includes('SkyBox.exr') && lines[1].includes('Heavy'));
   const html = toHTML(build, an, A.buildTree(assets), { texture: '#6f7fe8', other: '#666' });
-  assert.ok(html.startsWith('<!DOCTYPE html>') && html.includes('Hemophobia repository') && html.includes('<svg'));
+  assert.ok(html.startsWith('<!DOCTYPE html>') && html.includes('Hemophobia') && html.includes('<svg'));
   assert.ok(!html.includes('<script'));
 });
 

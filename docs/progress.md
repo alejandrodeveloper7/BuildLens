@@ -1,17 +1,17 @@
 # Progress
 
 ## State (v0.8.0, 2026-12-25)
-v0.8: Addressables (through the Unity script) and classic AssetBundle folders. **No real bundle build tested yet**: the user has no project with bundles right now.
+v0.8: Addressables (through the Unity script) and classic AssetBundle folders. **Not tested on a real bundle build yet.**
 v0.7.1: package files are looked up in Library/PackageCache (the "N listed files no longer exist" warning counted every package file, M-011).
-v0.7: optional Unity Editor script for exact sizes from Unity's BuildReport. User tested 0.6 on Windows (tray, autostart, hidden builds, scan): all fine.
+v0.7: optional Unity Editor script for exact sizes from Unity's BuildReport. 0.6 tested on Windows (tray, autostart, builds while hidden, project scan).
 v0.6: history cleanup (keep the last N builds per game), build step times in the comparison, comparison export.
-v0.5: comparison easier to read (user feedback: "+224 MB" needed thinking) and a clickable "Compared with" card.
+v0.5: comparison easier to read (a bare +224 MB took a moment to decode) and a clickable "Compared with" card.
 v0.4: build comparison. "vs" selector next to the build list: no comparison, previous build, or a specific build of the same game.
-v0.3: resizable tree view columns and removing builds from the history (user feedback after using 0.2 on a 4K monitor).
-v0.2: three views (Tree, Sunburst, Treemap) and a type filter, after the user found treemap navigation slow.
+v0.3: resizable tree view columns and removing builds from the history (after using 0.2 on a 4K monitor).
+v0.2: three views (Tree, Sunburst, Treemap) and a type filter, because treemap navigation was slow.
 v0.1 (2026-12-20): first version. Builds on GitHub Actions (Windows, MSVC). Parser tested against real Unity 6000.0.23f1 logs
 (Windows and Android, including a log written by two Editors at once and two failed builds).
-UI checked in Chromium with a mocked Tauri backend, those two logs and a fake project folder. Not yet run on Windows by the user.
+UI checked in Chromium with a mocked Tauri backend, those two logs and a fake project folder.
 
 ## Done
 - Editor.log parser: Build Report (categories, complete size, asset list), build target, result,
@@ -32,6 +32,8 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 ## Repository
 - Public on GitHub. README rewritten for it (features, layout, releases, building, tests) with `docs/screenshot.png`:
   the real UI with a mocked backend and the Windows test log (second build edited), at 2× scale.
+- Test logs and fixtures use neutral local paths (`C:\Projects\<game>`, user `dev`); README is for users,
+  without the internal docs and release process.
 
 ## Done in 0.8
 - Unity script: `BuildLensAddressables` hooks `BuildScript.buildCompleted` by reflection (compiles without the package),
@@ -94,9 +96,9 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
   the table and the tab counts.
 
 ## Next steps
-- User, when a project has bundles: an Addressables build (check the `addr-*.json` appears and the field
+- On a project with bundles: an Addressables build (check the `addr-*.json` appears and the field
   names still match the Addressables version) and an AssetBundles folder. Fix from real data.
-- User: install the script, make a Windows and an Android build, check that both get "Exact sizes" and
+- Install the script in a real project, make a Windows and an Android build, check that both get "Exact sizes" and
   how much of "Not itemized" is left. Adjust matching if a report stays unmatched.
-- User's UX notes from real use (pending).
-- User test on Windows: tray, autostart, a real build while the app is hidden, project scan speed on big projects.
+- UX notes from real use.
+- Project scan speed on big projects.
