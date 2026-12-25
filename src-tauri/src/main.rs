@@ -201,17 +201,17 @@ async fn hash_files(root: String, paths: Vec<String>) -> Result<Vec<Option<Strin
 fn dir_exists(path: String) -> bool { Path::new(&path).is_dir() }
 
 #[derive(Serialize)]
-struct DirEntry { name: String, size: u64, mtime: u64 }
+struct DirEntry { name: String, size: u64, mtime: u64, dir: bool }
 
-/// Files (not folders) directly inside a folder. A missing folder gives an empty list.
+/// Files and folders directly inside a folder (`dir` tells them apart). A missing folder gives an empty list.
 #[tauri::command]
 fn list_dir(path: String) -> Vec<DirEntry> {
     let Ok(rd) = std::fs::read_dir(&path) else { return Vec::new() };
     rd.filter_map(|e| e.ok())
         .filter_map(|e| {
             let m = e.metadata().ok()?;
-            if !m.is_file() { return None; }
-            Some(DirEntry { name: e.file_name().to_string_lossy().into_owned(), size: m.len(), mtime: ms(m.modified()) })
+            if !m.is_file() && !m.is_dir() { return None; }
+            Some(DirEntry { name: e.file_name().to_string_lossy().into_owned(), size: if m.is_file() { m.len() } else { 0 }, mtime: ms(m.modified()), dir: m.is_dir() })
         })
         .collect()
 }
