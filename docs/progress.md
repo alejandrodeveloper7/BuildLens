@@ -32,6 +32,8 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 ## Repository
 - Public on GitHub. README rewritten for it (features, layout, releases, building, tests) with `docs/screenshot.png`:
   the real UI with a mocked backend and the Windows test log (second build edited), at 2× scale.
+- `docs/hero.gif` opens the README: Editor.log → treemap (real layout from `treemap.js`) → what changed, from the
+  test build data. The screenshot moved below the intro.
 - MIT license (`LICENSE`, holder: the GitHub user alejandrodeveloper7), linked at the end of the README.
 - README: five highlights (same as the portfolio page) above "All features".
 - Test logs and fixtures use neutral local paths (`C:\Projects\<game>`, user `dev`); README is for users,

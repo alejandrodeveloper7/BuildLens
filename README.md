@@ -1,10 +1,12 @@
 # BuildLens
 
-![BuildLens comparing two Windows builds of a Unity game in the Tree view](docs/screenshot.png)
+![From Editor.log to a map of the build and what changed since the previous one](docs/hero.gif)
 
 BuildLens shows what takes space in your Unity builds, and what changed since the last one. It is a portable Windows app that reads Unity's `Editor.log` after every build, and you can explore each build as a tree, a sunburst or a treemap. It also finds heavy textures and duplicate files, and keeps a history of builds for each game. It is a desktop app built with Tauri 2 and vanilla JavaScript.
 
 **Download:** get the latest `BuildLens-<version>-portable-win64.zip` from [Releases](../../releases), unzip it and run `BuildLens.exe`. There is nothing to install and no Unity plugin is required. Build in Unity as usual and the build appears in BuildLens on its own.
+
+![BuildLens comparing two Windows builds of a Unity game in the Tree view](docs/screenshot.png)
 
 ## Highlights
 
