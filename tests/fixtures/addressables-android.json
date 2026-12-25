@@ -1,4 +1,4 @@
-{"format":"buildlens-addressables","version":1,"unity":"6000.0.23f1","projectPath":"C:\\Proyectos Unity\\Hemophobia repository","platform":"Android","packageVersion":"2.3.1","target":13,"startedAt":1798211575160,"writtenAt":1798211587672,"durationMs":3200,
+{"format":"buildlens-addressables","version":1,"unity":"6000.0.23f1","projectPath":"C:\\Projects\\Hemophobia","platform":"Android","packageVersion":"2.3.1","target":13,"startedAt":1798211575160,"writtenAt":1798211587672,"durationMs":3200,
 "groups":[
  {"name":"Default Local Group","bundles":[{"name":"defaultlocalgroup_assets_all_3f2a.bundle","compression":"LZ4","fileSize":3145728,"dependencies":["levels_assets_all_9c1e.bundle"],"assets":[
    {"path":"Assets/Prefabs/Boss.prefab","address":"Boss","size":102400,"implicitAsset":false},

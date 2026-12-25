@@ -22,7 +22,7 @@ test('Windows build: report, steps, project, version', () => {
   assert.equal(b.target, 19);
   assert.equal(b.result, 'Success');
   assert.equal(b.editorVersion, '6000.0.23f1');
-  assert.equal(b.projectPath, 'C:\\Proyectos Unity\\Hemophobia repository');
+  assert.equal(b.projectPath, 'C:\\Projects\\Hemophobia');
   assert.equal(b.completeSize, parseSize('2.4', 'gb'));
   assert.equal(b.totalUser, parseSize('2.3', 'gb'));
   assert.equal(b.categories.textures, parseSize('2.1', 'gb'));
@@ -44,7 +44,7 @@ test('Android log with two Editors: failures, project from WorkingDir, not Libra
     assert.equal(b.platform, 'Android');
     // The second Editor (6000.0.23f1) built the project; the first one (6000.3) was another project.
     assert.equal(b.editorVersion, '6000.0.23f1');
-    assert.equal(b.projectPath, 'C:\\Users\\Usuario\\Desktop\\SuperDonut Temp');
+    assert.equal(b.projectPath, 'C:\\Projects\\SuperDonut');
   }
   assert.equal(builds[0].assets.length, 0);
   assert.ok(builds[0].errors.some((e) => e.includes('error CS0246')));
@@ -82,7 +82,7 @@ test('builds without utp lines still close and get a stable id', () => {
 });
 
 test('project key and name', () => {
-  assert.equal(projectKey('C:\\Proyectos Unity\\Hemophobia repository\\'), 'c:/proyectos unity/hemophobia repository');
-  assert.equal(projectName('C:\\Proyectos Unity\\Hemophobia repository'), 'Hemophobia repository');
+  assert.equal(projectKey('C:\\Projects\\Hemophobia\\'), 'c:/projects/hemophobia');
+  assert.equal(projectName('C:\\Projects\\Hemophobia'), 'Hemophobia');
   assert.equal(projectName(null), 'Unknown project');
 });

@@ -7,7 +7,7 @@ Small portable exe using the system WebView2; reuses HueGroups' CI (windows-late
 loader), manifest, rcedit metadata step and doc harness. Electron (100+ MB) and .NET (60–80 MB) rejected.
 
 **D-002 · 2026-12-20 · Read Editor.log instead of Unity's BuildReport API**
-Works with any project without adding code to it, and the user's ask was "read the Editor.log".
+Works with any project without adding code to it, and every Unity version writes it.
 Trade-off: sizes are uncompressed and Unity only logs player builds. A Unity Editor script that exports
 the BuildReport stays as a later extension (with Addressables / AssetBundles).
 
@@ -67,15 +67,15 @@ The repo was empty; CI and releases run from main. Later work goes through branc
 
 **D-014 · 2026-12-20 · Tests use trimmed real logs**
 `tests/fixtures/*.log` keep the lines the parser uses (header, hints, utp, build markers, reports, errors)
-plus a little noise, cut from the user's real logs (370 KB + 210 KB instead of 13 MB).
+plus a little noise, cut from real build logs (370 KB + 210 KB instead of 13 MB).
 
 **D-015 · 2026-12-20 · Release when a new version reaches main (same as HueGroups)**
 On a push to `main`, CI reads the version from `tauri.conf.json`; if tag `v<version>` doesn't exist it creates
-the tag and the GitHub Release with the zip. Hand-pushed tags still work. Manual tagging rejected: sessions
-can't push tags (M-007) and the project rule asks for automatic releases.
+the tag and the GitHub Release with the zip. Hand-pushed tags still work. Manual tagging rejected: the cloud dev
+environment can't push tags (M-007) and the project rule asks for automatic releases.
 
 **D-016 · 2026-12-23 · Three views, tree view by default**
-The user found drilling through the treemap slow and asked for a pie chart and a Unity-Project-like browser.
+Drilling through the treemap was slow; a pie chart and a browser like Unity's Project window were wanted.
 Tree view (like WizTree): expandable rows sorted by size with a share-of-folder bar, so it browses like the
 Project window but still compares sizes; virtualized, so big projects stay fast. Pie chart → sunburst, because a
 plain pie is unreadable with thousands of assets; rings keep the hierarchy. The squarified treemap stays as a
@@ -107,7 +107,7 @@ of the same game; failed builds are skipped since they have no asset list.
 come and go. The 0.3 array is migrated on read (`treeWidths`).
 
 **D-022 · 2026-12-24 · Comparison always reads older → newer**
-The user found "+224 MB" hard to read, partly because comparing an old build against a newer one flipped the
+A change such as +224 MB was hard to read, partly because comparing an old build against a newer one flipped the
 sign and put the newer build in a "Before" column. Now `delta` is always newer − older, the size columns carry
 the build dates (older left), and change is shown as ▲ / ▼ with "Grew / Shrank" words in the card.
 Rejected: keeping "selected minus other" (direction depends on which build you clicked first) and plain
@@ -118,7 +118,7 @@ Rejected: keeping "selected minus other" (direction depends on which build you c
 the list stays short without manual deletes. Pruned builds go through the same path as manual deletes
 (`dropBuilds`, ids kept in `index.deleted`) so re-reading Editor.log does not bring them back. The build on
 screen and its comparison base are protected. Rejected: age-based cleanup (builds come in bursts) and keeping
-only successful builds (failed ones are useful while debugging, the user deletes them by hand).
+only successful builds (failed ones are useful while debugging and can be removed by hand).
 
 **D-024 · 2026-12-24 · Step diff reuses the asset diff shape**
 `diffSteps` returns `{size, before, delta, status}` with ms in `size` / `before`, so `orientDiff` and the table

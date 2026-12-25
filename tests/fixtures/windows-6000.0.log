@@ -2,11 +2,11 @@
 Built from '6000.0/staging' branch; Version is '6000.0.23f1 (1c4764c07fb4) revision 1853284'; Using compiler version '193933523'; Build Type 'Release'
 COMMAND LINE ARGUMENTS:
 -projectpath
-C:\Proyectos Unity\Hemophobia repository
-Successfully changed project path to: C:\Proyectos Unity\Hemophobia repository
-WorkingDir: C:/Proyectos Unity/Hemophobia repository
-[LAYOUT] About to save layout C:\Proyectos Unity\Hemophobia repository\UserSettings\Layouts\default-6000.dwlt
-[LAYOUT] About to save layout C:/Users/Usuario/AppData/Roaming/Unity/Editor-5.x/Preferences\Layouts\current\default-6000.dwlt
+C:\Projects\Hemophobia
+Successfully changed project path to: C:\Projects\Hemophobia
+WorkingDir: C:/Projects/Hemophobia
+[LAYOUT] About to save layout C:\Projects\Hemophobia\UserSettings\Layouts\default-6000.dwlt
+[LAYOUT] About to save layout C:/Users/dev/AppData/Roaming/Unity/Editor-5.x/Preferences\Layouts\current\default-6000.dwlt
 ##utp:{"type":"ProjectInfo","version":2,"phase":"Immediate","time":1797765690142,"processId":7964,"projectLoad":15.6480832,"projectInit":11.3450538,"templateInit":0.0,"packageManagerInit":0.0705501,"assetDatabaseInit":0.3541791,"globalIlluminationInit":0.0199534,"assembliesLoad":0.6185339,"unityExtensionsInit":0.0241715,"assetDatabaseRefresh":8.1309533,"sceneOpening":3.7604828}
 ##utp:{"type":"EditorInfo","version":2,"phase":"Immediate","time":1797765690142,"processId":7964,"editorVersion":"6000.0.23f1 (1c4764c07fb4)","branch":"6000.0/staging","buildType":"Release","platform":"Windows"}
 BuildPlayer: start building target 19
@@ -30,7 +30,7 @@ UnityEngine.UIElements.IMGUIContainer:HandleIMGUIEvent (UnityEngine.Event,bool)
     After settings filtering:   1
 Serialized binary data for shader Hidden/Internal-GUIRoundedRect in 0.00s
     finished in 0.00 seconds. Local cache hits 0 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 1 variants (0.00s CPU time), skipped 0 variants
-[33/59      0s] CopyFiles C:/Users/Usuario/Desktop/Hemophobia test/D3D12/D3D12Core.dll
+[33/59      0s] CopyFiles C:/Users/dev/Desktop/Hemophobia test/D3D12/D3D12Core.dll
 -------------------------------------------------------------------------------
 Build Report
 Uncompressed usage by category (Percentages based on user generated assets only):
