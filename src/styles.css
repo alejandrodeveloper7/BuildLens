@@ -147,6 +147,10 @@ body.col-resize, body.col-resize * { cursor: col-resize !important; }
 .card.cmp.on .card-head span::after { content: ' · only changes'; color: var(--accent); text-transform: none; letter-spacing: 0; }
 .cmp-total { font-size: 19px; font-weight: 700; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
 .cmp-total .hint { font-size: 12px; font-weight: 400; margin-left: 6px; }
+.warn-t { color: var(--warn); margin-top: 4px; }
+.sum-script { margin-top: 8px; font-size: 12px; }
+.sum-script button.link { font-size: 12px; padding: 0; }
+.badge.exact { color: #b9c3ff; background: #262b45; border-color: #3d4670; }
 .cmp-time { font-size: 12px; margin: 2px 0 4px; }
 .ex-sub { margin: 16px 0 8px; font-size: 13px; font-weight: 600; }
 .ex-sub .hint { font-weight: 400; margin-left: 6px; }

@@ -35,6 +35,7 @@
         <div class="sum-size" id="sumSize">–</div>
         <div class="sum-badges"><span class="badge plat" id="sumPlatform"></span><span class="badge" id="sumResult"></span></div>
         <div class="sum-meta" id="sumMeta"></div>
+        <div class="sum-script" id="sumScript"></div>
       </div>
       <section class="card cmp" id="cmpCard" hidden>
         <div class="card-head"><span>Compared with</span></div>
@@ -43,6 +44,7 @@
         <div class="cmp-span" id="cmpSpan"></div>
         <div class="cmp-time" id="cmpTime"></div>
         <div class="hint" id="cmpCounts"></div>
+        <div class="hint warn-t" id="cmpSrc" hidden>One build has exact sizes (Unity script), the other sizes from Editor.log, so some files differ only by source.</div>
         <div class="bars kinds" id="cmpKinds" title="Click a type to show only its changes · Ctrl+click to pick several"></div>
       </section>
       <section class="card">
@@ -127,6 +129,8 @@
       <select id="setKeep"><option value="0">Keep every build</option><option value="5">Keep the last 5 builds</option><option value="10">Keep the last 10 builds</option><option value="20">Keep the last 20 builds</option><option value="50">Keep the last 50 builds</option><option value="100">Keep the last 100 builds</option></select>
       <div class="hint" id="setKeepHint"></div></div>
     <div class="field"><label>Editor.log</label><div class="mono" id="setLog"></div></div>
+    <div class="field"><label>Unity script reports</label><div class="mono" id="setReports"></div>
+      <div class="hint">The optional BuildLens script in your project saves Unity's BuildReport here after each build, for exact sizes.</div></div>
     <div class="field"><label>History is saved in</label><div class="mono" id="setData"></div></div>
     <div class="modal-foot"><button id="btnQuit" class="danger-ghost">Quit BuildLens</button><div class="spacer"></div><button class="primary" id="setClose">Close</button></div>
   </div>

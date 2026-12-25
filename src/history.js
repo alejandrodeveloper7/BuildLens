@@ -18,6 +18,7 @@ export function summarize(build) {
     durationMs: build.durationMs,
     assets: build.assets.length,
     errors: build.errors.length,
+    source: build.source || 'log',
   };
 }
 
