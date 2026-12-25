@@ -291,3 +291,11 @@ test('pruneIds keeps the newest N builds of each game', async () => {
   assert.deepEqual(H.pruneIds(index, 0), []);
   assert.deepEqual(H.pruneIds(index, 10), []);
 });
+
+test('packageResolver maps package files to the package cache unless embedded', () => {
+  const r = A.packageResolver(['com.me.tools'], ['com.unity.render-pipelines.universal@17.0.3', 'com.unity.textmeshpro@3.0.9', 'junk']);
+  assert.equal(r('Assets/Tex/a.png'), 'Assets/Tex/a.png');
+  assert.equal(r('Packages/com.me.tools/Icons/x.png'), 'Packages/com.me.tools/Icons/x.png');
+  assert.equal(r('Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader'), 'Library/PackageCache/com.unity.render-pipelines.universal@17.0.3/Shaders/Lit.shader');
+  assert.equal(r('Packages/com.unity.missing/A.mat'), null);
+});

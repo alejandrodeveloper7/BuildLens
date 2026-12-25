@@ -152,7 +152,7 @@ async function scanReports() {
   try {
     const seen = (S.index.reports ||= {});
     const files = (await inv('list_dir', { path: S.logs.reports }))
-      .filter((f) => f.name.endsWith('.json') && !seen[f.name]).sort((a, b) => a.name.localeCompare(b.name));
+      .filter((f) => !f.dir && f.name.endsWith('.json') && !seen[f.name]).sort((a, b) => a.name.localeCompare(b.name));
     let changed = false, touched = null;
     for (const f of files) {
       const text = await inv('read_text', { path: pj(S.logs.reports, f.name) }).catch(() => null);
@@ -355,12 +355,18 @@ async function scanProject(build, an, token) {
   an.scan = { state: 'busy', root };
   renderSide();
   try {
-    const files = an.assets.filter((a) => A.isProjectFile(a.path));
+    // Package files are in Library/PackageCache unless the package is embedded in Packages/ (M-011).
+    const [emb, cache] = await Promise.all([inv('list_dir', { path: pj(root, 'Packages') }), inv('list_dir', { path: pj(root, 'Library', 'PackageCache') })]);
+    const resolve = A.packageResolver(emb.filter((d) => d.dir).map((d) => d.name), cache.filter((d) => d.dir).map((d) => d.name));
+    const disk = new Map();
+    for (const a of an.assets) if (A.isProjectFile(a.path)) { const r = resolve(a.path); if (r) disk.set(a.path, r); }
+    const files = an.assets.filter((a) => disk.has(a.path));
+    const unresolved = an.assets.filter((a) => A.isProjectFile(a.path)).length - files.length;
     const tex = files.filter((a) => a.kind === 'texture');
     const [metas, heads, stats] = await Promise.all([
-      inv('read_texts', { root, paths: tex.map((a) => a.path + '.meta') }),
-      inv('read_heads', { root, paths: tex.map((a) => a.path), sizes: tex.map((a) => A.headBytes(A.extOf(a.path))) }),
-      inv('project_stats', { root, paths: files.map((a) => a.path) }),
+      inv('read_texts', { root, paths: tex.map((a) => disk.get(a.path) + '.meta') }),
+      inv('read_heads', { root, paths: tex.map((a) => disk.get(a.path)), sizes: tex.map((a) => A.headBytes(A.extOf(a.path))) }),
+      inv('project_stats', { root, paths: files.map((a) => disk.get(a.path)) }),
     ]);
     if (token !== S.token) return;
     const info = new Map();
@@ -374,14 +380,14 @@ async function scanProject(build, an, token) {
     });
     const statMap = new Map(files.map((a, i) => [a.path, stats[i]]));
     const toHash = A.pathsToHash(statMap);
-    const hashes = toHash.length ? await inv('hash_files', { root, paths: toHash }) : [];
+    const hashes = toHash.length ? await inv('hash_files', { root, paths: toHash.map((p) => disk.get(p)) }) : [];
     if (token !== S.token) return;
     const hashMap = new Map();
     toHash.forEach((p, i) => { if (hashes[i]) hashMap.set(p, hashes[i]); });
     an.textures = A.analyzeTextures(an.assets, build.platform, info);
     an.duplicates = A.duplicatesByHash(an.assets, hashMap);
     const found = stats.filter(Boolean).length;
-    an.scan = { state: 'done', root, found, total: files.length };
+    an.scan = { state: 'done', root, found, total: files.length, unresolved };
   } catch (e) {
     if (token !== S.token) return;
     an.scan = { state: 'error', root, error: String(e) };
@@ -530,7 +536,8 @@ function renderSide() {
   $('projPath').innerHTML = sc.state === 'none'
     ? `<span class="warn">Folder not found:</span> ${esc(b.projectPath || 'unknown')}<br><span class="hint">Use “Project folder” to point to it. Texture and duplicate checks are estimates until then.</span>`
     : sc.state === 'error' ? `${esc(root)}<br><span class="warn">${esc(sc.error)}</span>`
-    : `${esc(root || '')}${sc.state === 'done' && sc.found < sc.total ? `<br><span class="hint">${sc.total - sc.found} listed file(s) no longer exist in the project.</span>` : ''}`;
+    : `${esc(root || '')}${sc.state === 'done' && sc.found < sc.total ? `<br><span class="hint">${sc.total - sc.found} file(s) of this build are no longer in the project (moved or deleted since the build).</span>` : ''}`
+      + (sc.state === 'done' && sc.unresolved ? `<br><span class="hint">${sc.unresolved} file(s) from packages that are not in this project's package cache were not checked.</span>` : '');
 }
 
 function renderStatus() {

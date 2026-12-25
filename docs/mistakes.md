@@ -39,3 +39,8 @@ by a stable id and migrate the old shape on read.
 **M-010 · `String.trim()` removes a BOM**
 A CSV test split `csv.trim()` and then looked for `\ufeff` at the start, which `trim()` had already removed.
 Check the raw text for the BOM.
+
+**M-011 · Package files are not in `<project>/Packages`**
+Build paths like `Packages/com.unity.render-pipelines.universal/…` live in `Library/PackageCache/<name>@<version>/…`
+unless the package is embedded. The scan looked for them under the project root, so the 1,950 URP files of the
+Windows log showed up as "no longer exist". Resolve with `packageResolver` (lists both folders first).

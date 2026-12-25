@@ -24,6 +24,7 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 | `BUILD_TARGETS`, `CATEGORIES` | BuildTarget enum → label; report categories → keys. |
 
 ## `src/assets.js` (pure) – analysis and formatting
+`packageResolver(embedded, cached)` → build path → path on disk (package cache, M-011).
 | Export | What |
 |---|---|
 | `KINDS`, `KIND_LABEL` | Asset kinds in display order (colors: CSS `--k-<kind>`). |
@@ -87,7 +88,7 @@ tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-t
 | Command | What |
 |---|---|
 | `log_paths()` | Default Editor.log / Editor-prev.log paths and the Unity script's reports folder. |
-| `list_dir(path)` | Files directly in a folder `{name, size, mtime}` (empty when missing). |
+| `list_dir(path)` | Files and folders directly in a folder `{name, size, mtime, dir}` (empty when missing). |
 | `file_stat(path)` | `{size, mtime, ctime}` or null. |
 | `read_log(path, offset)` | `{text, next, reset}` up to the last full line; shared read while Unity writes. |
 | `read_text(path)`, `write_text(path, text)` | Text files (write is atomic via .tmp + rename). |
