@@ -76,3 +76,7 @@ A compile check also works on Linux: `cargo check --target x86_64-pc-windows-gnu
 ## Tests
 
 - `npm test` (Node 22, nothing to install): the parser against real Windows and Android logs, plus analysis, comparison, history, export, Unity script reports and bundles.
+
+## License
+
+[MIT](LICENSE) © 2026 alejandrodeveloper7
