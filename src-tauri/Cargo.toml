@@ -1,6 +1,6 @@
 [package]
 name = "buildlens"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 description = "BuildLens - see what takes space in your Unity builds"
 authors = ["alejandrodeveloper7"]

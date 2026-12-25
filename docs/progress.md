@@ -1,6 +1,7 @@
 # Progress
 
-## State (v0.6.0, 2026-12-24)
+## State (v0.7.0, 2026-12-25)
+v0.7: optional Unity Editor script for exact sizes from Unity's BuildReport. User tested 0.6 on Windows (tray, autostart, hidden builds, scan): all fine.
 v0.6: history cleanup (keep the last N builds per game), build step times in the comparison, comparison export.
 v0.5: comparison easier to read (user feedback: "+224 MB" needed thinking) and a clickable "Compared with" card.
 v0.4: build comparison. "vs" selector next to the build list: no comparison, previous build, or a specific build of the same game.
@@ -25,6 +26,16 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Export HTML (static SVG treemap) and CSV.
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 - Automatic release: a new version on main creates tag + GitHub Release (D-015).
+
+## Done in 0.7
+- `src/unity/BuildLensReport.cs` (IPostprocessBuildWithReport): after each Player build, reads the final report
+  with `BuildReport.GetLatestReport()` (reflection, falls back to the in-build report) and saves JSON v1 to
+  `%LOCALAPPDATA%\BuildLens\reports` (assets summed per source path, packed files, steps, output files; keeps 100 files).
+  Compiled against API stubs with mcs here; **not yet run inside Unity**.
+- App scans that folder every 5 s and after each log poll; a report is attached to the matching Editor.log build
+  (same game, platform, within 10 min) or, after 3 min without a match, becomes a build of its own (D-025).
+- "Exact sizes" badge; "Get exact sizes: install the Unity script" link copies the script into the project.
+- Comparison warns when one build has exact sizes and the other log sizes.
 
 ## Done in 0.6
 - Settings › History per game: keep every build (default) or the last 5 / 10 / 20 / 50 / 100. Applied when new
@@ -61,6 +72,8 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
   the table and the tab counts.
 
 ## Next steps
+- User: install the script, make a Windows and an Android build, check that both get "Exact sizes" and
+  how much of "Not itemized" is left. Adjust matching if a report stays unmatched.
 - User's UX notes from real use (pending).
 - User test on Windows: tray, autostart, a real build while the app is hidden, project scan speed on big projects.
 - Extensions: Addressables / AssetBundles reports; optional Unity Editor script that exports the
