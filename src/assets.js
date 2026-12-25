@@ -52,6 +52,31 @@ export function kindOf(path) {
 /** True for entries that are files of the project (not built-in Unity resources). */
 export function isProjectFile(path) { return path.startsWith('Assets/') || path.startsWith('Packages/'); }
 
+/**
+ * Where a build path lives on disk, relative to the project root. `Packages/<name>/…` is an embedded package
+ * when the project has a `Packages/<name>` folder; otherwise Unity keeps it in `Library/PackageCache/<name>@<version>/…`
+ * (M-011). Returns null for a package that is in neither place (e.g. a local package outside the project).
+ * @param {string[]} embedded folder names in <project>/Packages
+ * @param {string[]} cached folder names in <project>/Library/PackageCache
+ * @returns {(path:string) => string|null}
+ */
+export function packageResolver(embedded, cached) {
+  const emb = new Set(embedded);
+  const cache = new Map();
+  for (const d of cached) {
+    const at = d.indexOf('@');
+    if (at > 0 && !cache.has(d.slice(0, at))) cache.set(d.slice(0, at), d);
+  }
+  return (path) => {
+    if (!path.startsWith('Packages/')) return path;
+    const slash = path.indexOf('/', 9);
+    const name = slash > 0 ? path.slice(9, slash) : path.slice(9);
+    if (emb.has(name)) return path;
+    const dir = cache.get(name);
+    return dir ? `Library/PackageCache/${dir}${slash > 0 ? path.slice(slash) : ''}` : null;
+  };
+}
+
 /** Adds `kind` to each asset (returns new objects). */
 export function classify(assets) {
   return assets.map((a) => ({ ...a, kind: kindOf(a.path) }));

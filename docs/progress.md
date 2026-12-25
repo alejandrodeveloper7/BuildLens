@@ -1,6 +1,7 @@
 # Progress
 
-## State (v0.7.0, 2026-12-25)
+## State (v0.7.1, 2026-12-25)
+v0.7.1: package files are looked up in Library/PackageCache (the "N listed files no longer exist" warning counted every package file, M-011).
 v0.7: optional Unity Editor script for exact sizes from Unity's BuildReport. User tested 0.6 on Windows (tray, autostart, hidden builds, scan): all fine.
 v0.6: history cleanup (keep the last N builds per game), build step times in the comparison, comparison export.
 v0.5: comparison easier to read (user feedback: "+224 MB" needed thinking) and a clickable "Compared with" card.
@@ -26,6 +27,11 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Export HTML (static SVG treemap) and CSV.
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 - Automatic release: a new version on main creates tag + GitHub Release (D-015).
+
+## Done in 0.7.1
+- Project scan resolves `Packages/<name>/…` to `Library/PackageCache/<name>@<version>/…` unless embedded, so
+  texture checks and duplicates also cover package files. Clearer wording for files missing since the build,
+  and a separate note for package files that can't be located.
 
 ## Done in 0.7
 - `src/unity/BuildLensReport.cs` (IPostprocessBuildWithReport): after each Player build, reads the final report
