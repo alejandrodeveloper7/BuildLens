@@ -6,7 +6,15 @@ BuildLens shows what takes space in your Unity builds, and what changed since th
 
 **Download:** get the latest `BuildLens-<version>-portable-win64.zip` from [Releases](../../releases), unzip it and run `BuildLens.exe`. There is nothing to install and no Unity plugin is required. Build in Unity as usual and the build appears in BuildLens on its own.
 
-## Features
+## Highlights
+
+- **Automatic:** it waits in the tray, and every build Unity finishes appears on its own, saved in that game's history.
+- **See what takes space:** explore a build as a tree (like WizTree), a sunburst or a treemap, by folder or by asset type.
+- **Find problems:** heavy or uncompressed textures, and duplicate files with the space they waste.
+- **Compare builds:** see what grew, shrank, appeared or disappeared since the previous build, and show only what changed.
+- **Private and offline:** everything stays on your PC, with nothing to install in Unity. An optional script adds exact sizes and Addressables.
+
+## All features
 
 - **Automatic, from the tray:**
   - BuildLens watches `Editor.log` and saves every build Unity finishes, failed ones included, grouped by game (Unity project).
