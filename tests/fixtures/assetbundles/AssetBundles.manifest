@@ -1,0 +1,13 @@
+ManifestFileVersion: 0
+UnityVersion: 6000.0.23f1
+CRC: 3104225931
+HashAppended: 0
+AssetBundleManifest:
+  AssetBundleInfos:
+    Info_0:
+      Name: enemies
+      Dependencies:
+        Dependency_0: shared
+    Info_1:
+      Name: shared
+      Dependencies: {}

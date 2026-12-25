@@ -24,7 +24,7 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 | `BUILD_TARGETS`, `CATEGORIES` | BuildTarget enum → label; report categories → keys. |
 
 ## `src/assets.js` (pure) – analysis and formatting
-`packageResolver(embedded, cached)` → build path → path on disk (package cache, M-011).
+`packageResolver(embedded, cached)` → build path → path on disk (package cache, M-011). `duplicatesBySource(assets)` (same `src` in several bundles). `classify` keeps a preset `kind`.
 | Export | What |
 |---|---|
 | `KINDS`, `KIND_LABEL` | Asset kinds in display order (colors: CSS `--k-<kind>`). |
@@ -65,9 +65,11 @@ to a `buildTree` result (optionally sorted by |delta|) ·
 `REPORT_FORMAT`, `REPORT_VERSION`, `MATCH_WINDOW_MS` · `parseReport(text)` → report or null · `packedTotal(r)` ·
 `reportAssets(r, total)` · `reportToBuild(r)` (id `r-<guid>`) · `applyReport(build, r)` (exact assets, keeps log data,
 sets `source: 'report'` and `report`) · `matchReport(r, indexBuilds)` → build id or null.
+Bundles (D-026): `ADDR_FORMAT`, `ADDR_VERSION`, `BUNDLE_KINDS` · `parseAddressables(text)` · `addressablesToBuild(r)` ·
+`parseManifest(text)` (null for the main manifest) · `assetBundlesToBuild({folder, projectPath, time, bundles}, kindOf)`.
 
 ## `src/unity/BuildLensReport.cs` – optional Unity Editor script
-`BuildLens.BuildLensReport : IPostprocessBuildWithReport`. Writes report JSON v1 (fields mirrored in
+`BuildLens.BuildLensReport : IPostprocessBuildWithReport` and `BuildLens.BuildLensAddressables` ([InitializeOnLoad], reflection only). Writes report JSON v1 (fields mirrored in
 `tests/buildreport.test.mjs`). Served by the app (`fetch('unity/BuildLensReport.cs')`) for the install button.
 
 ## `src/export.js` (pure)
@@ -76,7 +78,7 @@ sets `source: 'report'` and `report`) · `matchReport(r, indexBuilds)` → build
 ## `src/app.js` (UI) – main pieces
 `S` state · storage (`readJSON`, `writeJSON`, `loadBuild`, `addBuilds`, `saveSettings`) · log (`importFile`,
 `pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `makeTree`, `defaultExpanded`, `rebuildTree`, `toggleKind`, `projectRoot`,
-`scanProject`, `resolveBase`) · Unity script (`scanReports`, `scriptState`, `renderScript`, `installScript`, `REPORT_WAIT_MS`, `SCRIPT_REL`) · storage also `dropBuilds(ids)` (index + files, used by delete and prune), `pruneHistory()` · `openExport`, `keepHint` · compare (`renderBaseSelect`, `renderCompare`, `setOnlyChanged`, `cmpLabels`, `shortDate`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`, `COLS.stepsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
+`scanProject`, `resolveBase`) · bundles (`isBundles`, `sameKind`, `assetTitle`, `openBundlesDialog`, `#openModal`) · Unity script (`scanReports`, `scriptState`, `renderScript`, `installScript`, `REPORT_WAIT_MS`, `SCRIPT_REL`) · storage also `dropBuilds(ids)` (index + files, used by delete and prune), `pruneHistory()` · `openExport`, `keepHint` · compare (`renderBaseSelect`, `renderCompare`, `setOnlyChanged`, `cmpLabels`, `shortDate`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`, `COLS.stepsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
 `drawSunburst` / `drawTreemap`, `renderCrumbs`, `renderTable`, `drawRows`) · tree view (`drawTreeRows`,
 `toggleTreeRow`, `treeKey`, `pickTreeRow`, `TV_H`) · sunburst (`sunburstGeom`, `sunburstList`, `SUN_LIST_W`) · `COLS` table column specs per tab · `selectAsset` · deleting (`openDelete`, `deleteBuilds`) · tree columns (`TV_DEF` keyed specs, `treeWidths` with 0.3 array migration, `treeCols`, `applyTreeCols` builds `#tvHead`,
 `wireTreeCols`) · `doExport` · `toast`, `status`.
@@ -101,6 +103,6 @@ tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-t
 Internal: `open_shared`, `stat_of`, `resolve_data_dir`, `single_instance`, `start_watcher`, `show_main`, `reg`.
 
 ## Tests
-`tests/report.test.mjs` (parser), `tests/assets.test.mjs` (analysis, treemap, history, export), `tests/buildreport.test.mjs` (Unity script reports, fixture `tests/fixtures/report-windows.json`, synthetic), `tests/compare.test.mjs` (build comparison on the Windows fixture and a modified copy).
+`tests/report.test.mjs` (parser), `tests/assets.test.mjs` (analysis, treemap, history, export), `tests/bundles.test.mjs` (Addressables + AssetBundles, synthetic fixtures `addressables-android.json`, `assetbundles/*.manifest`), `tests/buildreport.test.mjs` (Unity script reports, fixture `tests/fixtures/report-windows.json`, synthetic), `tests/compare.test.mjs` (build comparison on the Windows fixture and a modified copy).
 Fixtures: `tests/fixtures/windows-6000.0.log` (Windows build, 3661 assets), `tests/fixtures/android-two-editors.log`
 (two Editors, 2 failed + 1 successful Android build).
