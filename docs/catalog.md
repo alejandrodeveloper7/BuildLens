@@ -102,6 +102,9 @@ tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-t
 | `set_autostart(enabled)`, `get_autostart()` | HKCU Run key (D-008). |
 Internal: `open_shared`, `stat_of`, `resolve_data_dir`, `single_instance`, `start_watcher`, `show_main`, `reg`.
 
+## Repository assets
+`docs/screenshot.png`: README hero image (Tree view comparing two builds). Retake it after big UI changes.
+
 ## Tests
 `tests/report.test.mjs` (parser), `tests/assets.test.mjs` (analysis, treemap, history, export), `tests/bundles.test.mjs` (Addressables + AssetBundles, synthetic fixtures `addressables-android.json`, `assetbundles/*.manifest`), `tests/buildreport.test.mjs` (Unity script reports, fixture `tests/fixtures/report-windows.json`, synthetic), `tests/compare.test.mjs` (build comparison on the Windows fixture and a modified copy).
 Fixtures: `tests/fixtures/windows-6000.0.log` (Windows build, 3661 assets), `tests/fixtures/android-two-editors.log`
