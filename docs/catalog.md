@@ -103,6 +103,7 @@ tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-t
 Internal: `open_shared`, `stat_of`, `resolve_data_dir`, `single_instance`, `start_watcher`, `show_main`, `reg`.
 
 ## Repository assets
+`LICENSE`: MIT.
 `docs/screenshot.png`: README hero image (Tree view comparing two builds). Retake it after big UI changes.
 
 ## Tests

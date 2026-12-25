@@ -149,3 +149,7 @@ export work unchanged. Details:
 - Classic AssetBundles have no per-asset sizes anywhere, so each bundle is one entry; reading the folder's
   `.manifest` files needs no Unity script.
 Rejected: a separate "bundles" screen (duplicated UI), estimating per-asset sizes for classic bundles (misleading).
+
+**D-027 · 2026-12-25 · MIT license**
+The repo is public and anyone may reuse the code, as long as the copyright notice stays. The holder is the GitHub
+user, not a personal name. Rejected: no license (code visible but not reusable) and copyleft licenses (GPL).
