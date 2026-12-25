@@ -60,13 +60,22 @@ grown / shrunk / same; sizes summed per path) · `diffSummary(base, cur, diffs)`
 to a `buildTree` result (optionally sorted by |delta|) ·
 `onlyChanges(node)` drops unchanged leaves and empty folders (null when nothing changed).
 
+## `src/buildreport.js` (pure) – reports from the Unity script
+`REPORT_FORMAT`, `REPORT_VERSION`, `MATCH_WINDOW_MS` · `parseReport(text)` → report or null · `packedTotal(r)` ·
+`reportAssets(r, total)` · `reportToBuild(r)` (id `r-<guid>`) · `applyReport(build, r)` (exact assets, keeps log data,
+sets `source: 'report'` and `report`) · `matchReport(r, indexBuilds)` → build id or null.
+
+## `src/unity/BuildLensReport.cs` – optional Unity Editor script
+`BuildLens.BuildLensReport : IPostprocessBuildWithReport`. Writes report JSON v1 (fields mirrored in
+`tests/buildreport.test.mjs`). Served by the app (`fetch('unity/BuildLensReport.cs')`) for the install button.
+
 ## `src/export.js` (pure)
 `toCSV(build, an)`, `toHTML(build, an, tree, colors)`, `compareCSV(older, newer, diffs)`, `compareHTML(older, newer, diffs, sum, steps, colors)`, `signedBytes(n)`, `assetFlags(an)` (path → flag labels, also used by the UI).
 
 ## `src/app.js` (UI) – main pieces
 `S` state · storage (`readJSON`, `writeJSON`, `loadBuild`, `addBuilds`, `saveSettings`) · log (`importFile`,
 `pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `makeTree`, `defaultExpanded`, `rebuildTree`, `toggleKind`, `projectRoot`,
-`scanProject`, `resolveBase`) · storage also `dropBuilds(ids)` (index + files, used by delete and prune), `pruneHistory()` · `openExport`, `keepHint` · compare (`renderBaseSelect`, `renderCompare`, `setOnlyChanged`, `cmpLabels`, `shortDate`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`, `COLS.stepsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
+`scanProject`, `resolveBase`) · Unity script (`scanReports`, `scriptState`, `renderScript`, `installScript`, `REPORT_WAIT_MS`, `SCRIPT_REL`) · storage also `dropBuilds(ids)` (index + files, used by delete and prune), `pruneHistory()` · `openExport`, `keepHint` · compare (`renderBaseSelect`, `renderCompare`, `setOnlyChanged`, `cmpLabels`, `shortDate`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`, `COLS.stepsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
 `drawSunburst` / `drawTreemap`, `renderCrumbs`, `renderTable`, `drawRows`) · tree view (`drawTreeRows`,
 `toggleTreeRow`, `treeKey`, `pickTreeRow`, `TV_H`) · sunburst (`sunburstGeom`, `sunburstList`, `SUN_LIST_W`) · `COLS` table column specs per tab · `selectAsset` · deleting (`openDelete`, `deleteBuilds`) · tree columns (`TV_DEF` keyed specs, `treeWidths` with 0.3 array migration, `treeCols`, `applyTreeCols` builds `#tvHead`,
 `wireTreeCols`) · `doExport` · `toast`, `status`.
@@ -77,7 +86,8 @@ tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-t
 ## Rust commands (`src-tauri/src/main.rs`)
 | Command | What |
 |---|---|
-| `log_paths()` | Default Editor.log / Editor-prev.log paths. |
+| `log_paths()` | Default Editor.log / Editor-prev.log paths and the Unity script's reports folder. |
+| `list_dir(path)` | Files directly in a folder `{name, size, mtime}` (empty when missing). |
 | `file_stat(path)` | `{size, mtime, ctime}` or null. |
 | `read_log(path, offset)` | `{text, next, reset}` up to the last full line; shared read while Unity writes. |
 | `read_text(path)`, `write_text(path, text)` | Text files (write is atomic via .tmp + rename). |
@@ -90,6 +100,6 @@ tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-t
 Internal: `open_shared`, `stat_of`, `resolve_data_dir`, `single_instance`, `start_watcher`, `show_main`, `reg`.
 
 ## Tests
-`tests/report.test.mjs` (parser), `tests/assets.test.mjs` (analysis, treemap, history, export), `tests/compare.test.mjs` (build comparison on the Windows fixture and a modified copy).
+`tests/report.test.mjs` (parser), `tests/assets.test.mjs` (analysis, treemap, history, export), `tests/buildreport.test.mjs` (Unity script reports, fixture `tests/fixtures/report-windows.json`, synthetic), `tests/compare.test.mjs` (build comparison on the Windows fixture and a modified copy).
 Fixtures: `tests/fixtures/windows-6000.0.log` (Windows build, 3661 assets), `tests/fixtures/android-two-editors.log`
 (two Editors, 2 failed + 1 successful Android build).
