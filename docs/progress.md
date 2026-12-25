@@ -29,6 +29,10 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
 - Exe metadata + full Windows manifest, CI checks versions and metadata.
 - Automatic release: a new version on main creates tag + GitHub Release (D-015).
 
+## Repository
+- Public on GitHub. README rewritten for it (features, layout, releases, building, tests) with `docs/screenshot.png`:
+  the real UI with a mocked backend and the Windows test log (second build edited), at 2× scale.
+
 ## Done in 0.8
 - Unity script: `BuildLensAddressables` hooks `BuildScript.buildCompleted` by reflection (compiles without the package),
   turns on "Debug Build Layout", opens the newest `buildlayout*.json` with `BuildLayout.Open` + `ReadFull` and saves
