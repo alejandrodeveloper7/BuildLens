@@ -35,3 +35,7 @@ Compare by `trail` (names from the shown node) instead.
 **M-009 · Positional settings for optional UI columns**
 Saving column widths as an array broke as soon as columns became conditional (compare mode). Key such settings
 by a stable id and migrate the old shape on read.
+
+**M-010 · `String.trim()` removes a BOM**
+A CSV test split `csv.trim()` and then looked for `\ufeff` at the start, which `trim()` had already removed.
+Check the raw text for the BOM.

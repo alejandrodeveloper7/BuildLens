@@ -30,7 +30,15 @@ How it works
   They read the project's .meta files and images, so the project folder must exist on this PC.
   BuildLens finds it from the log; if it moved, use "Project folder".
 - Open log (Ctrl+O) or drop any Editor.log to read builds from it.
-- Export (Ctrl+E): HTML report or CSV.
+- Export (Ctrl+E): HTML report or CSV. While comparing, also a comparison report (HTML or CSV).
+- Compare: pick a build in "vs". Changes always read from the older build to the newer one.
+  Click the "Compared with" card to see only what changed.
+- Settings > History per game: keep every build, or only the last N of each game.
+- Exact sizes (optional): click "Get exact sizes: install the Unity script" under the build summary.
+  It copies BuildLensReport.cs to Assets/Editor/BuildLens in your project. After each build it saves
+  Unity's BuildReport to %LOCALAPPDATA%\BuildLens\reports and BuildLens uses it for that build
+  ("Exact sizes" badge): every asset listed, including most of what the log leaves "not itemized".
+  Delete the file from the project to stop it.
 
 Sizes are uncompressed, as Unity reports them. Unity only writes the size report for player builds
 that finish (not for Addressables or AssetBundles).

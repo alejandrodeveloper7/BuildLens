@@ -37,15 +37,18 @@ fn open_shared(path: &Path) -> std::io::Result<File> {
 }
 
 #[derive(Serialize)]
-struct LogPaths { current: String, previous: String }
+struct LogPaths { current: String, previous: String, reports: String }
 
-/// Default Editor.log locations on Windows (%LOCALAPPDATA%\Unity\Editor).
+/// Default Editor.log locations on Windows (%LOCALAPPDATA%\Unity\Editor), and the folder where the
+/// optional Unity Editor script saves its reports (%LOCALAPPDATA%\BuildLens\reports).
 #[tauri::command]
 fn log_paths() -> LogPaths {
-    let base = std::env::var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join("Unity").join("Editor");
+    let local = std::env::var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default();
+    let base = local.join("Unity").join("Editor");
     LogPaths {
         current: base.join("Editor.log").to_string_lossy().into_owned(),
         previous: base.join("Editor-prev.log").to_string_lossy().into_owned(),
+        reports: local.join("BuildLens").join("reports").to_string_lossy().into_owned(),
     }
 }
 
@@ -197,6 +200,22 @@ async fn hash_files(root: String, paths: Vec<String>) -> Result<Vec<Option<Strin
 #[tauri::command]
 fn dir_exists(path: String) -> bool { Path::new(&path).is_dir() }
 
+#[derive(Serialize)]
+struct DirEntry { name: String, size: u64, mtime: u64 }
+
+/// Files (not folders) directly inside a folder. A missing folder gives an empty list.
+#[tauri::command]
+fn list_dir(path: String) -> Vec<DirEntry> {
+    let Ok(rd) = std::fs::read_dir(&path) else { return Vec::new() };
+    rd.filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            if !m.is_file() { return None; }
+            Some(DirEntry { name: e.file_name().to_string_lossy().into_owned(), size: m.len(), mtime: ms(m.modified()) })
+        })
+        .collect()
+}
+
 // ---------------- window, tray, autostart ----------------
 
 fn show_main(app: &AppHandle) {
@@ -302,7 +321,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             log_paths, file_stat, read_log, read_text, write_text, delete_data_file, data_dir, project_stats, read_texts,
-            read_heads, hash_files, dir_exists, set_close_to_tray, set_tray_tooltip, quit_app,
+            read_heads, hash_files, dir_exists, list_dir, set_close_to_tray, set_tray_tooltip, quit_app,
             watch_file, set_autostart, get_autostart
         ])
         .setup(move |app| {

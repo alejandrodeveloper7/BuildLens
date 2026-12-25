@@ -6,6 +6,7 @@ import * as H from './history.js';
 import { layoutTree, hitTest, sunburstLayout, sunburstHit } from './treemap.js';
 import { toCSV, toHTML, assetFlags, compareCSV, compareHTML } from './export.js';
 import * as C from './compare.js';
+import * as BR from './buildreport.js';
 
 const T = window.__TAURI__;
 const inv = (cmd, args, opts) => T.core.invoke(cmd, args, opts);
@@ -16,7 +17,8 @@ const ROW_H = 26;
 
 const S = {
   dataDir: '',
-  logs: { current: '', previous: '' },
+  logs: { current: '', previous: '', reports: '' },
+  reportsBusy: false,
   settings: { closeToTray: true, roots: {}, groupBy: 'folder', split: 0.56, showUnlisted: false, view: 'tree', treeCols: null, compare: 'off', cmpSort: 'size', keepBuilds: 0 },
   index: H.emptyIndex(),
   cache: new Map(),       // build id → parsed build (from disk)
@@ -129,12 +131,97 @@ async function pollLog() {
     w.offset = chunk.next;
     const fresh = await addBuilds(R.feedLog(w.reader, chunk.text));
     if (fresh.length && w.started) onNewBuilds(fresh);
+    if (w.started) scanReports();
   } catch (e) {
     setWatch('off', String(e));
   } finally {
     w.busy = false;
     if (w.again) { w.again = false; pollLog(); }
   }
+}
+
+// ---------------- Unity script reports (D-025) ----------------
+const REPORT_WAIT_MS = 3 * 60 * 1000;   // a report with no matching log build after this becomes a build of its own
+const MAX_SEEN_REPORTS = 2000;
+const SCRIPT_REL = ['Assets', 'Editor', 'BuildLens', 'BuildLensReport.cs'];
+
+/** Read new report files from the Unity script and attach them to their Editor.log builds. */
+async function scanReports() {
+  if (S.reportsBusy || !S.logs.reports) return;
+  S.reportsBusy = true;
+  try {
+    const seen = (S.index.reports ||= {});
+    const files = (await inv('list_dir', { path: S.logs.reports }))
+      .filter((f) => f.name.endsWith('.json') && !seen[f.name]).sort((a, b) => a.name.localeCompare(b.name));
+    let changed = false, touched = null;
+    for (const f of files) {
+      const text = await inv('read_text', { path: pj(S.logs.reports, f.name) }).catch(() => null);
+      const r = text && BR.parseReport(text);
+      if (!r) { seen[f.name] = '-'; changed = true; continue; }
+      const id = BR.matchReport(r, S.index.builds);
+      if (id) {
+        const b = await loadBuild(id);
+        if (!b) continue;
+        const nb = BR.applyReport(b, r);
+        try { await writeJSON(pj(histDir(), 'builds', H.buildFile(id)), nb); } catch (e) { toast(`Couldn't save build: ${e}`, true); continue; }
+        S.cache.set(id, nb);
+        S.index.builds = S.index.builds.map((x) => (x.id === id ? H.summarize(nb) : x));
+        seen[f.name] = id; changed = true; touched = id;
+      } else if (Date.now() - f.mtime > REPORT_WAIT_MS) {
+        const nb = BR.reportToBuild(r);
+        seen[f.name] = nb.id; changed = true;
+        const fresh = await addBuilds([nb]);
+        if (fresh.length) touched = nb.id;
+      }
+    }
+    const keys = Object.keys(seen);
+    if (keys.length > MAX_SEEN_REPORTS) for (const k of keys.sort().slice(0, keys.length - MAX_SEEN_REPORTS)) delete seen[k];
+    if (changed) {
+      try { await writeJSON(pj(histDir(), 'index.json'), S.index); } catch (e) { toast(`Couldn't save history: ${e}`, true); }
+      if (touched && (!S.build || touched === S.build.id || !S.index.builds.some((x) => x.id === S.build.id))) {
+        const keep = S.tab; await selectBuild(touched); S.tab = keep; renderTable();
+        status('Exact sizes from the Unity BuildReport.');
+      } else renderSelectors();
+    }
+  } catch (e) { console.warn('reports', e); } finally { S.reportsBusy = false; }
+}
+
+/** Unity script state for the current game: 'report' (this build has one), 'installed', 'missing' or 'noproject'. */
+async function scriptState() {
+  const b = S.build;
+  if (!b) return 'noproject';
+  if (b.report) return 'report';
+  const root = await projectRoot(b);
+  if (!root) return 'noproject';
+  return (await inv('file_stat', { path: pj(root, ...SCRIPT_REL) })) ? 'installed' : 'missing';
+}
+
+async function renderScript() {
+  const el = $('sumScript'), id = S.build?.id;
+  const st = await scriptState();
+  if (id !== S.build?.id) return;
+  el.dataset.state = st;
+  el.innerHTML = st === 'report'
+    ? `<span class="badge exact" title="Sizes from Unity's BuildReport, saved by the BuildLens script">Exact sizes</span>`
+    : st === 'installed'
+      ? '<span class="hint">Unity script installed: the next build will have exact sizes.</span>'
+      : st === 'missing'
+        ? '<button class="link" id="btnScript">Get exact sizes: install the Unity script</button>'
+        : '<span class="hint">Exact sizes: pick the project folder, then install the Unity script.</span>';
+  const btn = $('btnScript');
+  if (btn) btn.onclick = installScript;
+}
+
+/** Copy BuildLensReport.cs into <project>/Assets/Editor/BuildLens/. */
+async function installScript() {
+  const root = S.build && (await projectRoot(S.build));
+  if (!root) { toast('Pick the project folder first.', true); return; }
+  try {
+    const text = await (await fetch('unity/BuildLensReport.cs')).text();
+    await inv('write_text', { path: pj(root, ...SCRIPT_REL), text });
+    toast('Unity script installed. Unity compiles it when you go back to the Editor; your next build will have exact sizes.');
+  } catch (e) { toast(`Couldn't install the script: ${e}`, true); }
+  renderScript();
 }
 
 function onNewBuilds(fresh) {
@@ -372,6 +459,8 @@ function renderCompare() {
   const o = an.older, l = an.later;
   const dt = o.durationMs != null && l.durationMs != null ? l.durationMs - o.durationMs : null;
   $('cmpTime').innerHTML = dt == null ? '' : `Build time ${deltaHTML(dt, null, A.fmtDuration)} <span class="hint">${esc(A.fmtDuration(o.durationMs))} → ${esc(A.fmtDuration(l.durationMs))}</span>`;
+  const mixed = !!an.base.report !== !!S.build.report;
+  $('cmpSrc').hidden = !mixed;
   $('cmpCounts').textContent = [`${d.added} new`, `${d.removed} removed`, `${d.grown} bigger`, `${d.shrunk} smaller`].join(' · ');
   const kinds = Object.entries(d.byKind).filter(([, v]) => v.delta).sort((x, y) => Math.abs(y[1].delta) - Math.abs(x[1].delta)).slice(0, 5);
   $('cmpKinds').classList.toggle('filtered', S.kinds.size > 0);
@@ -398,6 +487,7 @@ function renderSide() {
   $('sumResult').className = 'badge ' + (ok ? 'ok' : 'fail');
   const date = b.time ? new Date(b.time).toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Date unknown';
   $('sumMeta').innerHTML = `${esc(date)}<br>Unity ${esc(b.editorVersion || '?')} · took ${esc(A.fmtDuration(b.durationMs))}`;
+  renderScript();
 
   // by type
   const kinds = A.sizeByKind(an.build);
@@ -1241,6 +1331,7 @@ async function openSettings() {
   $('setKeep').value = String(S.settings.keepBuilds || 0);
   keepHint();
   $('setLog').textContent = S.logs.current;
+  $('setReports').textContent = S.logs.reports;
   $('setData').textContent = histDir();
   $('settingsModal').hidden = false;
   try { $('setAutostart').checked = await inv('get_autostart'); } catch { /* not on Windows */ }
@@ -1269,6 +1360,8 @@ async function init() {
   S.watch.started = true;
   inv('watch_file', { path: S.logs.current });
   setInterval(pollLog, 15000);     // safety net; the Rust watcher normally triggers pollLog
+  await scanReports();
+  setInterval(scanReports, 5000);   // reports from the Unity script (small folder listing)
   const pick = S.index.builds[0];   // newest build first
   if (pick) await selectBuild(pick.id); else renderAll();
   status(S.index.builds.length ? 'Ready.' : 'No builds yet. Waiting for Unity…');

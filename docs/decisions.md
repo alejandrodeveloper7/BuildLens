@@ -123,3 +123,17 @@ only successful builds (failed ones are useful while debugging, the user deletes
 **D-024 · 2026-12-24 · Step diff reuses the asset diff shape**
 `diffSteps` returns `{size, before, delta, status}` with ms in `size` / `before`, so `orientDiff` and the table
 code work unchanged. Steps are matched by name because Unity numbers them differently between builds.
+
+**D-025 · 2026-12-25 · Unity Editor script for exact sizes, Editor.log stays the backbone**
+An optional `IPostprocessBuildWithReport` script saves Unity's BuildReport as JSON; BuildLens attaches it to the
+Editor.log build it belongs to. The log stays required: failed builds, errors and build steps come from it, and
+the app keeps working without the script. Details:
+- The report passed to `OnPostprocessBuild` is not final (result Unknown, wrong times; Unity "won't fix"), so the
+  script reads `BuildReport.GetLatestReport()` on `delayCall` / `quitting`, via reflection so it compiles on
+  older Unity versions, and falls back to the data collected during the build.
+- Assets are summed per source path in C#, so the JSON stays small (no per-object list).
+- Reports go to `%LOCALAPPDATA%\BuildLens\reports`, not the project, so nothing new is committed with the game.
+- Matching: same project key and platform, successful, closest within 10 min of `writtenAt` (log build time may be
+  the start or the end). Unmatched after 3 min → a build of its own (`r-<guid>`).
+Rejected: reading `Library/LastBuild.buildreport` from BuildLens (binary Unity asset), a UPM package (more setup
+for one file), replacing the log parser (would lose failed builds).
