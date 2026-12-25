@@ -43,8 +43,6 @@ Limits: sizes from `Editor.log` are uncompressed, as Unity reports them, and exa
 
 ## Project layout
 
-Read [`CLAUDE.md`](CLAUDE.md) before changing code. The project documentation lives in [`docs/`](docs/): progress, architecture, catalog, decisions and mistakes.
-
 - `src/`: the web side, with no JavaScript dependencies.
   - Pure modules (no DOM, no Tauri, tested with Node):
     - `report.js`: the `Editor.log` parser (Build Report, utp lines, project path, incremental reading).
@@ -59,12 +57,6 @@ Read [`CLAUDE.md`](CLAUDE.md) before changing code. The project documentation li
 - `src-tauri/`: the native Rust side. It handles file access, the log watcher thread, the tray, autostart and the single instance. It also holds the Windows manifest and the exe metadata.
 - `tests/`: `node:test` suites, with trimmed real Unity logs in `tests/fixtures/`.
 - `packaging/README.txt`: the usage notes shipped in the zip.
-
-## Releases
-
-Every push to `main` is built by GitHub Actions on Windows (`.github/workflows/build-release.yml`). The workflow runs the tests, checks the version and the exe metadata, and builds with MSVC. If the version has no tag yet, it creates the tag and publishes a Release with `BuildLens-<version>-portable-win64.zip`.
-
-To ship a version, bump it in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and the `assemblyIdentity` in `src-tauri/windows-app-manifest.xml` (as `X.Y.Z.0`), then merge into `main`. CI fails if they differ.
 
 ## Building on Windows
 
