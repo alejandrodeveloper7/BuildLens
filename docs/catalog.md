@@ -103,6 +103,8 @@ tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-t
 Internal: `open_shared`, `stat_of`, `resolve_data_dir`, `single_instance`, `start_watcher`, `show_main`, `reg`.
 
 ## Repository assets
+`docs/hero.gif`: README banner (1320×400 animation). Rendered from an HTML page outside the repo (project files, `BuildLens/hero-source`); retake it
+if the treemap look or colours change.
 `LICENSE`: MIT.
 `docs/screenshot.png`: README hero image (Tree view comparing two builds). Retake it after big UI changes.
 
