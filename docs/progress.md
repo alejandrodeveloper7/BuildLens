@@ -39,6 +39,8 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
   Generator: `make-demo-data.py` in the project files (`BuildLens/hero-source`).
 - MIT license (`LICENSE`, holder: the GitHub user alejandrodeveloper7), linked at the end of the README.
 - README: five highlights (same as the portfolio page) above "All features".
+- Test logs and fixtures use made-up game names (Outpost, PocketHero, TowerSquad) and asset folder names;
+  sizes and log structure are untouched.
 - Test logs and fixtures use neutral local paths (`C:\Projects\<game>`, user `dev`); README is for users,
   without the internal docs and release process.
 
