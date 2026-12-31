@@ -66,7 +66,7 @@ to a `buildTree` result (optionally sorted by |delta|) ·
 `reportAssets(r, total)` · `reportToBuild(r)` (id `r-<guid>`) · `applyReport(build, r)` (exact assets, keeps log data,
 sets `source: 'report'` and `report`) · `matchReport(r, indexBuilds)` → build id or null.
 Bundles (D-026): `ADDR_FORMAT`, `ADDR_VERSION`, `BUNDLE_KINDS` · `parseAddressables(text)` · `addressablesToBuild(r)` ·
-`parseManifest(text)` (null for the main manifest) · `assetBundlesToBuild({folder, projectPath, time, bundles}, kindOf)`.
+`scriptVersion(text)` ("BuildLens script version N" in the first lines, else 1) · `parseManifest(text)` (null for the main manifest) · `assetBundlesToBuild({folder, projectPath, time, bundles}, kindOf)`.
 
 ## `src/unity/BuildLensReport.cs` – optional Unity Editor script
 `BuildLens.BuildLensReport : IPostprocessBuildWithReport` and `BuildLens.BuildLensAddressables` ([InitializeOnLoad], reflection only). Writes report JSON v1 (fields mirrored in
@@ -78,7 +78,7 @@ Bundles (D-026): `ADDR_FORMAT`, `ADDR_VERSION`, `BUNDLE_KINDS` · `parseAddressa
 ## `src/app.js` (UI) – main pieces
 `S` state · storage (`readJSON`, `writeJSON`, `loadBuild`, `addBuilds`, `saveSettings`) · log (`importFile`,
 `pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `makeTree`, `defaultExpanded`, `rebuildTree`, `toggleKind`, `projectRoot`,
-`scanProject`, `resolveBase`) · bundles (`isBundles`, `sameKind`, `assetTitle`, `openBundlesDialog`, `#openModal`) · Unity script (`scanReports`, `scriptState`, `renderScript`, `installScript`, `REPORT_WAIT_MS`, `SCRIPT_REL`) · storage also `dropBuilds(ids)` (index + files, used by delete and prune), `pruneHistory()` · `openExport`, `keepHint` · compare (`renderBaseSelect`, `renderCompare`, `setOnlyChanged`, `cmpLabels`, `shortDate`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`, `COLS.stepsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
+`scanProject`, `resolveBase`) · bundles (`isBundles`, `sameKind`, `assetTitle`, `openBundlesDialog`, `#openModal`) · Unity script (`scanReports`, `scriptState` (incl. `outdated`), `renderScript`, `installScript`, `bundledScript`, `REPORT_WAIT_MS`, `SCRIPT_REL`) · storage also `dropBuilds(ids)` (index + files, used by delete and prune), `pruneHistory()` · `openExport`, `keepHint` · compare (`renderBaseSelect`, `renderCompare`, `setOnlyChanged`, `cmpLabels`, `shortDate`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`, `COLS.stepsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
 `drawSunburst` / `drawTreemap`, `renderCrumbs`, `renderTable`, `drawRows`) · tree view (`drawTreeRows`,
 `toggleTreeRow`, `treeKey`, `pickTreeRow`, `TV_H`) · sunburst (`sunburstGeom`, `sunburstList`, `SUN_LIST_W`) · `COLS` table column specs per tab · `selectAsset` · deleting (`openDelete`, `deleteBuilds`) · tree columns (`TV_DEF` keyed specs, `treeWidths` with 0.3 array migration, `treeCols`, `applyTreeCols` builds `#tvHead`,
 `wireTreeCols`) · `doExport` · `toast`, `status`.

@@ -192,3 +192,9 @@ export function assetBundlesToBuild(f, kindOf) {
     outputSize: total,
   };
 }
+
+/** Version of a BuildLens Unity script from its first lines ("BuildLens script version N"); 1 when it has none. */
+export function scriptVersion(text) {
+  const m = /BuildLens script version (\d+)/.exec(String(text || '').slice(0, 400));
+  return m ? +m[1] : 1;
+}

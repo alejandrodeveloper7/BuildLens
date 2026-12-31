@@ -1,6 +1,10 @@
 # Progress
 
-## State (v0.8.0, 2026-12-25)
+## State (v0.8.1, 2026-12-31)
+v0.8.1: first real Addressables test (package 5.0.0) saved a layout with no groups. The script now takes the layout
+from Addressables' own `LayoutCompleted` event, reads a copy of the file as fallback, logs group / bundle / asset
+counts and warns instead of saving an empty layout. BuildLens offers "update the Unity script" when the installed one
+is older (script version line). Root cause of the empty layout not confirmed yet: retest needed.
 v0.8: Addressables (through the Unity script) and classic AssetBundle folders. **Not tested on a real bundle build yet.**
 v0.7.1: package files are looked up in Library/PackageCache (the "N listed files no longer exist" warning counted every package file, M-011).
 v0.7: optional Unity Editor script for exact sizes from Unity's BuildReport. 0.6 tested on Windows (tray, autostart, builds while hidden, project scan).
@@ -43,6 +47,12 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
   sizes and log structure are untouched.
 - Test logs and fixtures use neutral local paths (`C:\Projects\<game>`, user `dev`); README is for users,
   without the internal docs and release process.
+
+## Done in 0.8.1
+- Unity script version 2: Addressables layout from the `BuildLayoutGenerationTask.LayoutCompleted` event (reflection),
+  file fallback reads a temp copy, counts in the console, no empty `addr-*.json`.
+- `scriptVersion(text)`; script state `outdated` with an update link (also on bundle builds).
+- Empty bundle builds say so instead of "No size report".
 
 ## Done in 0.8
 - Unity script: `BuildLensAddressables` hooks `BuildScript.buildCompleted` by reflection (compiles without the package),

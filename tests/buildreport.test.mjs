@@ -65,3 +65,9 @@ test('the Unity script writes the fields the app reads', () => {
   assert.ok(cs.includes(`FormatVersion = ${BR.REPORT_VERSION}`));
   assert.ok(cs.includes(`"${BR.REPORT_FORMAT}"`));
 });
+
+test('scriptVersion reads the version line, 1 when missing', () => {
+  assert.equal(BR.scriptVersion('// BuildLens report exporter (...). BuildLens script version 2.\n'), 2);
+  assert.equal(BR.scriptVersion('// BuildLens report exporter (player report format 1, Addressables format 1).\n'), 1);
+  assert.equal(BR.scriptVersion(null), 1);
+});
