@@ -88,13 +88,15 @@ test('diffSteps matches steps by name, older → newer', () => {
 
 test('comparison export: CSV rows and a script-free HTML page', async () => {
   const E = await import('../src/export.js');
+  const { TEXTS } = await import('../src/i18n.js');
+  const { textIn } = await import('../src/common/core.js');
   const d = C.diffAssets(base, cur);
   const csv = E.compareCSV(base, cur, d);
   const lines = csv.trim().split('\r\n');
   assert.ok(csv.startsWith('\ufeffPath,Type,Bytes'));   // trim() drops the BOM, so check the raw text
   assert.equal(lines.length, d.length + 1);
   assert.ok(lines[1].includes('SkyBox.exr') && lines[1].endsWith('removed'));   // largest change first
-  const html = E.compareHTML(base, cur, d, C.diffSummary(base, cur, d), C.diffSteps(base, cur), {});
+  const html = E.compareHTML(base, cur, d, C.diffSummary(base, cur, d), C.diffSteps(base, cur), {}, (key, ...args) => textIn([TEXTS], 'en', key, ...args));
   assert.ok(html.includes('Changed files') && html.includes('NewBoss') === false && html.includes('Model.fbx'));
   assert.ok(!/<script/i.test(html));
 });

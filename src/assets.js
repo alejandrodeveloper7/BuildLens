@@ -22,13 +22,15 @@ const BUILTIN_KIND = {
   AnimationClip: 'animation',
 };
 
-/** Kinds in display order, with labels. Colors live in styles.css (--k-<kind>). */
+/** Kinds in display order, with English labels (CSV; the interface has its own in i18n.js). Colors live in styles.css (--k-<kind>). */
 export const KINDS = [
   ['texture', 'Textures'], ['mesh', 'Meshes'], ['audio', 'Audio'], ['shader', 'Shaders'],
   ['animation', 'Animation'], ['font', 'Fonts'], ['material', 'Materials'], ['scene', 'Scenes'],
   ['data', 'Data & prefabs'], ['other', 'Other'], ['unlisted', 'Not itemized'],
 ];
 export const KIND_LABEL = Object.fromEntries(KINDS);
+/** English names of the tree folders that are not part of a path: 'builtin', 'rest' (what Unity does not itemize) or a kind. */
+const nodeName = (id) => ({ builtin: 'Built-in', rest: 'Not itemized by Unity (engine, code, native libraries)' }[id] || KIND_LABEL[id] || 'Other');
 
 export function extOf(path) {
   const n = path.split('/').pop();
@@ -103,14 +105,15 @@ export function sizeByKind(build) {
  * @param {object[]} assets classified assets
  * @param {'folder'|'kind'} groupBy
  * @param {number} unlisted bytes to add as a "Not itemized" leaf at the root
+ * @param {(id:string)=>string} name names of the folders that are not part of a path, see nodeName
  */
-export function buildTree(assets, groupBy = 'folder', unlisted = 0) {
+export function buildTree(assets, groupBy = 'folder', unlisted = 0, name = nodeName) {
   const root = { name: 'Build', size: 0, children: [] };
   const index = new Map([['', root]]);
   for (const a of assets) {
     const b = parseBuiltin(a.path);
-    let parts = b ? ['Built-in', b.type, b.name] : a.path.split('/');
-    if (groupBy === 'kind') parts = [KIND_LABEL[a.kind] || 'Other', ...parts];
+    let parts = b ? [name('builtin'), b.type, b.name] : a.path.split('/');
+    if (groupBy === 'kind') parts = [name(a.kind), ...parts];
     let key = '', node = root;
     for (let i = 0; i < parts.length - 1; i++) {
       key += '/' + parts[i];
@@ -120,7 +123,7 @@ export function buildTree(assets, groupBy = 'folder', unlisted = 0) {
     }
     node.children.push({ name: parts[parts.length - 1], size: a.size, kind: a.kind, asset: a });
   }
-  if (unlisted > 0) root.children.push({ name: 'Not itemized by Unity (engine, code, native libraries)', size: unlisted, kind: 'unlisted' });
+  if (unlisted > 0) root.children.push({ name: name('rest'), size: unlisted, kind: 'unlisted' });
   finalize(root);
   return root;
 }
@@ -278,7 +281,8 @@ export const HEAVY_BYTES = 8 * 1024 * 1024;
  * @param {object[]} assets classified assets
  * @param {string} platform build platform label
  * @param {Map<string, {meta?:object|null, dims?:[number,number]|null}>} [info] project data per path
- * @returns {object[]} textures sorted by size: {asset, w, h, bpp, format, uncompressed, oversized, heavy, flagged, reasons[]}
+ * @returns {object[]} textures sorted by size: {asset, w, h, bpp, format, uncompressed, oversized, heavy, flagged, reasons[]}.
+ *   A reason is [id, ...values]; its text is why.<id> in i18n.js
  */
 export function analyzeTextures(assets, platform, info = new Map()) {
   const out = [];
@@ -290,17 +294,17 @@ export function analyzeTextures(assets, platform, info = new Map()) {
     if (d.meta) {
       const s = effectiveTextureSettings(d.meta, platform);
       r.maxSize = s.maxTextureSize; r.format = s.textureFormat; r.compression = s.textureCompression; mips = d.meta.mipmaps;
-      if (isUncompressedFormat(s.textureFormat, s.textureCompression)) { r.uncompressed = true; r.reasons.push('No compression in import settings'); }
+      if (isUncompressedFormat(s.textureFormat, s.textureCompression)) { r.uncompressed = true; r.reasons.push(['noCompression']); }
     }
     if (d.dims) {
       [r.w, r.h] = r.maxSize ? importedSize(d.dims[0], d.dims[1], r.maxSize) : d.dims;
       r.bpp = a.size / (r.w * r.h) / (mips ? 4 / 3 : 1);
-      if (!d.meta && r.bpp >= 2.9) { r.uncompressed = true; r.reasons.push(`~${r.bpp.toFixed(1)} bytes per pixel in the build`); }
-      if (Math.max(r.w, r.h) > OVERSIZE) { r.oversized = true; r.reasons.push(`${r.w}×${r.h} in the build`); }
+      if (!d.meta && r.bpp >= 2.9) { r.uncompressed = true; r.reasons.push(['bytes', r.bpp.toFixed(1)]); }
+      if (Math.max(r.w, r.h) > OVERSIZE) { r.oversized = true; r.reasons.push(['size', r.w, r.h]); }
     }
     if (!d.meta && !d.dims && a.size >= HEAVY_BYTES) {
       r.heavy = true;
-      r.reasons.push(info.size ? `${a.size >= 1048576 ? Math.round(a.size / 1048576) + ' MB' : 'Very large'} in the build (no import settings found)` : 'Very large (link the project folder for details)');
+      r.reasons.push(info.size ? ['noSettings', Math.round(a.size / 1048576)] : ['noProject']);
     }
     r.flagged = r.uncompressed || r.oversized || r.heavy;
     out.push(r);

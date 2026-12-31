@@ -1,0 +1,27 @@
+name: Something is wrong
+description: BuildLens fails, or does something you did not expect
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Anyone can read this page. Please leave out private paths, keys, personal data and files of your project.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Make a build in Unity
+        2. ...
+  - type: input
+    id: version
+    attributes:
+      label: Version of BuildLens
+      description: It is at the end of Settings.
+    validations:
+      required: true

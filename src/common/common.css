@@ -1,0 +1,18 @@
+/* Contents of the dialogs of the common base. It uses these variables of the app: --accent, --on-accent, --mut, --line. */
+.base{display:grid;gap:18px}.base p{margin:0;color:var(--mut);font-size:14px}.base ol{margin:0;padding-left:22px;display:grid;gap:6px}
+.base>label{margin:0;font-weight:600}.base>label select{margin-top:6px}
+.base-group{display:grid;gap:8px;justify-items:start;border-top:1px solid var(--line);padding-top:16px}
+.base-group button:not(.base-color){border:1px solid var(--line)}
+.base-colors{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.base-color,.base-colors input[type=color]{width:32px;height:32px;min-height:0;padding:0;border:2px solid transparent;border-radius:50%;background:var(--c,linear-gradient(135deg,#f3f3f0 50%,#7b7f80 50%));background-clip:content-box;padding:3px;cursor:pointer}
+.base-colors .base-color:is(:hover,:active):not(:disabled){background:var(--c,linear-gradient(135deg,#f3f3f0 50%,#7b7f80 50%));background-clip:content-box}
+.base-color[aria-pressed=true],.base-colors input.on{border-color:currentColor}
+.base-colors input[type=color]{appearance:none;background:conic-gradient(#ff6b6b,#f1bd4e,#79d488,#5fb0ff,#bd94ff,#ff6b6b);background-clip:content-box}
+.base-colors input::-webkit-color-swatch-wrapper{padding:0}.base-colors input::-webkit-color-swatch{border:0;opacity:0}
+.base-check{display:flex;gap:10px;align-items:center;margin:0;font-weight:600}.base-check input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent)}
+.base-row{display:flex;gap:12px;align-items:center}.base-says{color:var(--mut);font-size:14px}
+/* dialog.js. It also uses --text (or --ink) and --panel (or --bar). */
+.base-dialog{width:min(460px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--panel,var(--bar));color:var(--text,var(--ink));font-size:14px;line-height:1.4}
+.base-dialog::backdrop{background:#000a}.base-dialog h3{margin:0 0 14px;font-size:18px}.base-dialog select{width:100%;height:34px;padding:0 8px;background:#111213;color:inherit;border:1px solid var(--line);border-radius:7px;font:inherit;font-weight:400}
+.base-dialog label{display:block}.base-dialog label.base-check{display:flex}
+.base-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.base-dialog .base-main{background:var(--accent2,var(--accent));border-color:transparent;color:var(--on-accent)}

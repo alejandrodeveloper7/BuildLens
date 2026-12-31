@@ -1,6 +1,9 @@
 # Progress
 
-## State (v0.8.1, 2026-12-31)
+## State (v0.9.0, 2026-12-31)
+v0.9: common base (settings, English and Spanish, app color, notice of new versions, link for bugs and ideas), MIT with the
+Commons Clause, licenses of the libraries in the zip, content policy for the window, UI scenarios in headless Chromium.
+To check by hand on Windows: the tray menu in Spanish, opening the download page, a build picked up under the new content policy.
 v0.8.1: first real Addressables test (package 5.0.0) saved a layout with no groups. The script now takes the layout
 from Addressables' own `LayoutCompleted` event, reads a copy of the file as fallback, logs group / bundle / asset
 counts and warns instead of saving an empty layout. BuildLens offers "update the Unity script" when the installed one
@@ -39,15 +42,22 @@ UI checked in Chromium with a mocked Tauri backend, those two logs and a fake pr
   the real UI with a mocked backend and the Windows test log (second build edited), at 2× scale.
 - `docs/hero.gif` opens the README: Editor.log → treemap (real layout from `treemap.js`) → what changed, from the
   demo data. The screenshot moved below the intro.
-- Both images use a fictional demo game ("Outpost"): the test builds with renamed paths, compressed texture
+- The GIF uses a fictional demo game ("Outpost"): the test builds with renamed paths, compressed texture
   sizes and a few planted problems (one uncompressed texture, one 4096 px texture, one duplicate).
   Generator: `make-demo-data.py` in the project files (`BuildLens/hero-source`).
-- MIT license (`LICENSE`, holder: the GitHub user alejandrodeveloper7), linked at the end of the README.
+- MIT with the Commons Clause (`LICENSE`, D-030), explained at the end of the README.
 - README: five highlights (same as the portfolio page) above "All features".
 - Test logs and fixtures use made-up game names (Outpost, PocketHero, TowerSquad) and asset folder names;
   sizes and log structure are untouched.
 - Test logs and fixtures use neutral local paths (`C:\Projects\<game>`, user `dev`); README is for users,
   without the internal docs and release process.
+
+## Done in 0.9
+- `src/common/`, `src/setup.js`, `src/i18n.js`; the settings of the app and the common ones share one window (D-029).
+- Exported HTML pages follow the language; CSV stays in English.
+- Tray menu and tooltip in the language of the app (`set_tray_texts`).
+- The toolbar fits from 1040 px with the "New version" button; the bars of "By type" and "Build time" are visible (M-013).
+- README image made by `tests/ui/run.mjs` from the test log.
 
 ## Done in 0.8.1
 - Unity script version 2: Addressables layout from the `BuildLayoutGenerationTask.LayoutCompleted` event (reflection),

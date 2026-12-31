@@ -6,6 +6,8 @@ BuildLens shows what takes space in your Unity builds, and what changed since th
 
 **Download:** get the latest `BuildLens-<version>-portable-win64.zip` from [Releases](../../releases), unzip it and run `BuildLens.exe`. There is nothing to install and no Unity plugin is required. Build in Unity as usual and the build appears in BuildLens on its own.
 
+To update, right-click the icon next to the clock, choose Quit, and put the new `BuildLens.exe` in the place of the old one. Your history and settings are in the `BuildLens_data` folder next to it, so leave that folder where it is.
+
 ![BuildLens comparing two Windows builds of a Unity game in the Tree view](docs/screenshot.png)
 
 ## Highlights
@@ -14,7 +16,7 @@ BuildLens shows what takes space in your Unity builds, and what changed since th
 - **See what takes space:** explore a build as a tree (like WizTree), a sunburst or a treemap, by folder or by asset type.
 - **Find problems:** heavy or uncompressed textures, and duplicate files with the space they waste.
 - **Compare builds:** see what grew, shrank, appeared or disappeared since the previous build, and show only what changed.
-- **Private and offline:** everything stays on your PC, with nothing to install in Unity. An optional script adds exact sizes and Addressables.
+- **Private:** your builds stay on your PC, with nothing to install in Unity. An optional script adds exact sizes and Addressables.
 
 ## All features
 
@@ -45,11 +47,15 @@ BuildLens shows what takes space in your Unity builds, and what changed since th
 - **Export:**
   - A standalone HTML report (treemap, checks, largest assets) or a CSV.
   - A comparison of two builds as HTML or CSV.
-- **Private and offline:** everything stays on your PC. History and settings are saved in `BuildLens_data` next to the exe, or in `%APPDATA%\BuildLens` when that folder is not writable.
+- **Interface:** English and Spanish, dark theme, and a color for the app of your choice.
+- **New versions:** a notice inside the app when there is one. It can be turned off.
+- **Private:** everything stays on your PC. The only connection asks GitHub, once a day at most, whether there is a new version. History and settings are saved in `BuildLens_data` next to the exe, or in `%APPDATA%\BuildLens` when that folder is not writable.
 
 Requirements: Windows 10 or 11 with Microsoft Edge WebView2, which Windows 11 already includes. BuildLens is tested with Unity 6 (6000.0) logs for Windows and Android builds, and recognises the other build targets. The .exe is not signed, so SmartScreen may warn the first time. Choose "More info" and then "Run anyway".
 
 Limits: sizes from `Editor.log` are uncompressed, as Unity reports them, and exact sizes need the optional script. Classic AssetBundles show sizes per bundle, not per asset, because Unity records nothing finer. The Addressables support has not been tested on many projects yet.
+
+Something does not work, or you have an idea? [Open an issue](../../issues/new/choose).
 
 ## Project layout
 
@@ -62,6 +68,7 @@ Limits: sizes from `Editor.log` are uncompressed, as Unity reports them, and exa
     - `compare.js`: build comparison.
     - `buildreport.js`: reports from the Unity script, Addressables and AssetBundle manifests.
     - `export.js`: HTML and CSV.
+  - `common/`, `setup.js`, `i18n.js`: settings, languages, app color and the notice of new versions.
   - `app.js`, `index.html`, `styles.css`: the interface and its state.
   - `unity/BuildLensReport.cs`: the optional Unity Editor script. Addressables is reached by reflection, so the script compiles in any project.
 - `src-tauri/`: the native Rust side. It handles file access, the log watcher thread, the tray, autostart and the single instance. It also holds the Windows manifest and the exe metadata.
@@ -78,7 +85,10 @@ A compile check also works on Linux: `cargo check --target x86_64-pc-windows-gnu
 ## Tests
 
 - `npm test` (Node 22, nothing to install): the parser against real Windows and Android logs, plus analysis, comparison, history, export, Unity script reports and bundles.
+- `node tests/ui/run.mjs`: the interface in headless Chromium. It needs [Playwright](https://playwright.dev) installed globally and `NODE_PATH` set to the output of `npm root -g`.
 
 ## License
 
-[MIT](LICENSE) © 2026 alejandrodeveloper7
+BuildLens is source available under the [MIT License with the Commons Clause](LICENSE). You can use it for free, also at work and for commercial games, read the code and change it. You cannot sell BuildLens, or a product or service whose value comes mostly from it.
+
+The licenses of every library inside the app are in `THIRD-PARTY-NOTICES.txt` in the download.

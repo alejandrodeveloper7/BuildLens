@@ -36,7 +36,7 @@ test('an implicit asset in two bundles is a confirmed duplicate and flagged', ()
   assert.equal(d[0].wasted, 5592405);
   assert.equal(d[0].confirmed, true);
   const flags = assetFlags({ textures: [], duplicates: d, assets });
-  assert.deepEqual(flags.get(d[0].assets[0].path), ['Duplicate', 'Implicit']);
+  assert.deepEqual(flags.get(d[0].assets[0].path), ['duplicate', 'implicit']);
 });
 
 test('AssetBundle manifests: assets and dependencies, main manifest skipped', () => {

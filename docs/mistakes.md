@@ -51,3 +51,11 @@ The file is read with `BuildLayout.Open` + `ReadFull` right after the build; wit
 Addressables Report window holding the file, or the read failing silently). Fix: take the in-memory layout from the
 internal `LayoutCompleted` event, read a temp copy as fallback, and never save an empty layout. Bump
 "BuildLens script version" whenever the Unity script changes, so BuildLens offers the update.
+
+**M-013 · Bars without a fill**
+`.bar .fill` is a `span` inside a `span`: as inline text it ignores width and height, so the bars were always empty. It needs
+`display: block`. Look at the screenshot of a change, not only at whether the element exists.
+
+**M-014 · A toolbar that only fits by chance**
+At 1440 px, the default width, one more button pushed the toolbar out of the window. The lists shrink first, and a scenario
+measures the toolbar at 1440 and 1040 px.

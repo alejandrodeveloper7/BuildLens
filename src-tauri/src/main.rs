@@ -17,6 +17,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 const APP: &str = "BuildLens";
+const REPO: &str = "https://github.com/alejandrodeveloper7/BuildLens";
 static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(true);
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 static INSTANCE_LOCK: OnceLock<File> = OnceLock::new();
@@ -234,6 +235,39 @@ fn set_tray_tooltip(app: AppHandle, text: String) {
     if let Some(t) = app.tray_by_id("main") { let _ = t.set_tooltip(Some(text)); }
 }
 
+/// Entries of the tray menu, kept to change their language.
+struct TrayItems { open: MenuItem<tauri::Wry>, quit: MenuItem<tauri::Wry> }
+
+#[tauri::command]
+fn set_tray_texts(app: AppHandle, items: tauri::State<TrayItems>, open: String, quit: String, tooltip: String) {
+    let _ = items.open.set_text(open);
+    let _ = items.quit.set_text(quit);
+    set_tray_tooltip(app, tooltip);
+}
+
+/// Open a page of the repository of this app in the browser. Nothing else can be opened.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    let page = url.strip_prefix(REPO).ok_or("address not allowed")?;
+    if !page.starts_with('/') || !page.bytes().all(|c| c.is_ascii_alphanumeric() || b"/-_.".contains(&c)) || page.contains("..") { return Err("address not allowed".into()); }
+    open_in_browser(&url)
+}
+
+#[cfg(windows)]
+fn open_in_browser(url: &str) -> Result<(), String> {
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteW(hwnd: *mut std::ffi::c_void, verb: *const u16, file: *const u16, args: *const u16, dir: *const u16, show: i32) -> isize;
+    }
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (verb, file) = (wide("open"), wide(url));
+    // SAFETY: both strings end in 0 and live until the call returns; the other pointers may be null.
+    let r = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), 1) };
+    if r > 32 { Ok(()) } else { Err(format!("ShellExecute: {r}")) }
+}
+#[cfg(not(windows))]
+fn open_in_browser(_: &str) -> Result<(), String> { Err("only on Windows".into()) }
+
 #[tauri::command]
 fn quit_app(app: AppHandle) { app.exit(0); }
 
@@ -321,7 +355,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             log_paths, file_stat, read_log, read_text, write_text, delete_data_file, data_dir, project_stats, read_texts,
-            read_heads, hash_files, dir_exists, list_dir, set_close_to_tray, set_tray_tooltip, quit_app,
+            read_heads, hash_files, dir_exists, list_dir, set_close_to_tray, set_tray_tooltip, quit_app, open_url, set_tray_texts,
             watch_file, set_autostart, get_autostart
         ])
         .setup(move |app| {
@@ -337,6 +371,7 @@ fn main() {
             let open = MenuItem::with_id(app, "open", "Open BuildLens", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
+            app.manage(TrayItems { open, quit });
             let mut tray = TrayIconBuilder::with_id("main")
                 .tooltip("BuildLens · watching Editor.log")
                 .menu(&menu)

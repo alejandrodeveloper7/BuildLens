@@ -82,6 +82,9 @@ jobs:
           $v = '${{ steps.ver.outputs.version }}'
           New-Item -ItemType Directory -Force dist/BuildLens | Out-Null
           Copy-Item src-tauri/target/release/buildlens.exe dist/BuildLens/BuildLens.exe
+          Copy-Item LICENSE dist/BuildLens/LICENSE.txt
+          node scripts/notices.mjs dist/BuildLens/THIRD-PARTY-NOTICES.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Could not write the license notices' }
           (Get-Content packaging/README.txt -Raw).Replace('{{VERSION}}', $v) | Set-Content dist/BuildLens/README.txt -NoNewline
           $zip = "BuildLens-$v-portable-win64.zip"
           Compress-Archive -Path dist/BuildLens -DestinationPath "dist/$zip" -Force
