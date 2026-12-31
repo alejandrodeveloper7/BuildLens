@@ -66,7 +66,7 @@ to a `buildTree` result (optionally sorted by |delta|) ·
 `reportAssets(r, total)` · `reportToBuild(r)` (id `r-<guid>`) · `applyReport(build, r)` (exact assets, keeps log data,
 sets `source: 'report'` and `report`) · `matchReport(r, indexBuilds)` → build id or null.
 Bundles (D-026): `ADDR_FORMAT`, `ADDR_VERSION`, `BUNDLE_KINDS` · `parseAddressables(text)` · `addressablesToBuild(r)` ·
-`scriptVersion(text)` ("BuildLens script version N" in the first lines, else 1) · `parseManifest(text)` (null for the main manifest) · `assetBundlesToBuild({folder, projectPath, time, bundles}, kindOf)`.
+`bundleLabel(name)` (bundle name without the Addressables hash) · `scriptVersion(text)` ("BuildLens script version N" in the first lines, else 1) · `parseManifest(text)` (null for the main manifest) · `assetBundlesToBuild({folder, projectPath, time, bundles}, kindOf)`.
 
 ## `src/unity/BuildLensReport.cs` – optional Unity Editor script
 `BuildLens.BuildLensReport : IPostprocessBuildWithReport` and `BuildLens.BuildLensAddressables` ([InitializeOnLoad], reflection only). Writes report JSON v1 (fields mirrored in
