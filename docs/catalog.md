@@ -79,7 +79,7 @@ Bundles (D-026): `ADDR_FORMAT`, `ADDR_VERSION`, `BUNDLE_KINDS` · `parseAddressa
 | Name | What |
 |---|---|
 | `src/common/` | The same folder in several apps, see its `README.md`: `core.js` (pure), `texts.js`, `base.js` (`createBase`), `dialog.js` (`wireBase`), `common.css` |
-| `src/setup.js` | `REPO`, `base`, `t(key, ...args)`, `onBaseChange(fn)` |
+| `src/setup.js` | `GREYS` (variables that follow the background color), `REPO`, `base`, `t(key, ...args)`, `onBaseChange(fn)` |
 | `src/i18n.js` | `TEXTS`. One table with [English, Spanish] per key. Families: `kind.*`, `flag.*`, `why.*`, `col.*`, `result.*`, `node.*`, `empty.*`, `rows.*`, `html.*` (exported pages). It replaces `base.keep` / `base.keepData`, because the app stays in the tray |
 | `scripts/notices.mjs` | Writes `THIRD-PARTY-NOTICES.txt` for the zip. CI runs it |
 | `.github/ISSUE_TEMPLATE/` | Forms for bugs and ideas |

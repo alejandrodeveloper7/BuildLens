@@ -1,7 +1,7 @@
 // Texts of the common base. Both languages must have the same keys (tests check it).
 export const TEXTS = {
   en: {
-    'base.settings': 'Settings', 'base.language': 'Language', 'base.color': 'App color', 'base.colorHint': 'Colors with a meaning do not change.',
+    'base.settings': 'Settings', 'base.language': 'Language', 'base.back': 'Background color', 'base.color': 'Accent color', 'base.colorHint': 'Colors with a meaning do not change.',
     'base.default': 'Original', 'base.custom': 'Another color', 'base.updates': 'Tell me when there is a new version',
     'base.updatesHint': 'Asks GitHub once a day at most. It sends nothing about you or your files.',
     'base.check': 'Check now', 'base.checking': 'Checking…', 'base.upToDate': 'You have the latest version.', 'base.checkFailed': "Couldn't check. Try again later.",
@@ -13,7 +13,7 @@ export const TEXTS = {
     'base.download': 'Open the download page', 'base.skip': 'Skip this version', 'base.later': 'Later', 'base.close': 'Close', 'base.openFailed': "Couldn't open the browser.",
   },
   es: {
-    'base.settings': 'Ajustes', 'base.language': 'Idioma', 'base.color': 'Color de la app', 'base.colorHint': 'Los colores con significado no cambian.',
+    'base.settings': 'Ajustes', 'base.language': 'Idioma', 'base.back': 'Color de fondo', 'base.color': 'Color de detalle', 'base.colorHint': 'Los colores con significado no cambian.',
     'base.default': 'Original', 'base.custom': 'Otro color', 'base.updates': 'Avisarme cuando haya una versión nueva',
     'base.updatesHint': 'Pregunta a GitHub una vez al día como mucho. No envía nada sobre ti ni sobre tus archivos.',
     'base.check': 'Comprobar ahora', 'base.checking': 'Comprobando…', 'base.upToDate': 'Tienes la última versión.', 'base.checkFailed': 'No se ha podido comprobar. Prueba más tarde.',

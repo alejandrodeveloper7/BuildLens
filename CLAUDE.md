@@ -42,7 +42,7 @@ history per game. Keeps watching Editor.log from the tray.
 - `src/common/` is the common base shared by several apps. Never edit it for BuildLens only: read its `README.md` first.
 - The only address the app contacts is `api.github.com` (`csp` in `tauri.conf.json`). `open_url` opens only pages of this repository.
 - The license is MIT with the Commons Clause: write "source available", never "open source".
-- Dark theme only; colors come from the CSS variables in `src/styles.css`
+- Dark theme only; colors come from the CSS variables in `src/styles.css`. A new grey (surface, line, dim text) is one more variable there and in `GREYS` (`src/setup.js`), or it ignores the background color
   (asset kinds use `--k-<kind>`).
 - Bump the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, the root package in `src-tauri/Cargo.lock` and the `assemblyIdentity` in
   `src-tauri/windows-app-manifest.xml` (as X.Y.Z.0) together. CI fails if they differ.

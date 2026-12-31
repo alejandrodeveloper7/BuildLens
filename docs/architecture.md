@@ -31,7 +31,7 @@ Open › AssetBundles folder: list_dir + read_text(.manifest) ──▶ parseMan
 | Layer | Files | Rules |
 |---|---|---|
 | Pure logic | `src/report.js`, `src/assets.js`, `src/treemap.js`, `src/history.js`, `src/compare.js`, `src/buildreport.js`, `src/export.js` | No DOM, no Tauri, no globals. Tested with `node --test`. |
-| Common base | `src/common/`, `src/setup.js`, `src/i18n.js` | Settings, languages, color, new versions. Knows nothing about builds; never edited for one app. |
+| Common base | `src/common/`, `src/setup.js`, `src/i18n.js` | Settings, languages, colors, new versions. Knows nothing about builds; never edited for one app. |
 | UI | `src/app.js`, `src/index.html`, `src/styles.css` | Owns state `S` and the DOM. Calls pure modules and Rust commands. |
 | Native | `src-tauri/src/main.rs` | File access, watcher thread, tray, autostart, single instance. |
 | Build / release | `.github/workflows/build-release.yml`, `src-tauri/build.rs`, `windows-app-manifest.xml`, `packaging/README.txt` | Windows runner, MSVC, rcedit for FileDescription. |
