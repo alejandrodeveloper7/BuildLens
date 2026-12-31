@@ -49,9 +49,12 @@ const S = {
 };
 
 const KIND_COLORS = {};
+/** Colors of the interface that the canvases use, by the name of their CSS variable. */
+const UI = {};
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
   for (const [k] of A.KINDS) KIND_COLORS[k] = cs.getPropertyValue(`--k-${k}`).trim() || '#666';
+  for (const k of ['text', 'dim', 'faint', 'well', 'panel2', 'chip', 'map-bg']) UI[k] = cs.getPropertyValue(`--${k}`).trim();
 }
 
 // ---------------- storage ----------------
@@ -649,9 +652,9 @@ function drawTreemap(g, w, h) {
     if (c.w < 0.6 || c.h < 0.6) continue;
     const x = c.x, y = c.y, cw = Math.max(0, c.w - 1), ch = Math.max(0, c.h - 1);
     if (c.expanded) {
-      g.fillStyle = ['#1c1f27', '#21242d', '#262a34'][Math.min(2, c.depth - 1)];
+      g.fillStyle = [UI.well, UI.panel2, UI.chip][Math.min(2, c.depth - 1)];
       g.fillRect(x, y, cw, ch);
-      g.fillStyle = '#e7e8ec';
+      g.fillStyle = UI.text;
       g.font = '600 11.5px "Segoe UI", system-ui, sans-serif';
       label(g, `${c.node.name}`, A.fmtBytes(c.node.size), x + 5, y + 9, cw - 10);
     } else {
@@ -670,7 +673,7 @@ function drawTreemap(g, w, h) {
         if (ch > 34) { g.fillStyle = 'rgba(255,255,255,.65)'; g.fillText(clipText(g, A.fmtBytes(c.node.size), cw - 10), x + 5, y + 25); }
       }
     }
-    g.strokeStyle = '#0e0f13'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, cw, ch);
+    g.strokeStyle = UI['map-bg']; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, cw, ch);
   }
   const mark = (c, color) => { g.strokeStyle = color; g.lineWidth = 2; g.strokeRect(c.x + 1, c.y + 1, Math.max(0, c.w - 3), Math.max(0, c.h - 3)); };
   if (S.selPath) { const c = S.cells.find((k) => k.node.asset?.path === S.selPath); if (c) mark(c, '#ffffff'); }
@@ -711,7 +714,7 @@ function drawSunburst(g, w, h) {
     arcPath(c);
     g.fillStyle = shade(col, (c.node.children ? -0.3 + 0.08 * Math.min(3, c.depth - 1) : 0.04 * (c.depth - 1)) + (k % 2 ? 0.1 : -0.04));
     g.fill();
-    g.strokeStyle = '#0e0f13'; g.lineWidth = 1; g.stroke();
+    g.strokeStyle = UI['map-bg']; g.lineWidth = 1; g.stroke();
     if (c.node.asset && flags.has(c.node.asset.path) && (c.a1 - c.a0) * (r0 + c.depth * ring) > 6) {
       arcPath(c, 1.5); g.strokeStyle = 'rgba(255,184,107,.95)'; g.lineWidth = 2; g.stroke();
     }
@@ -735,24 +738,24 @@ function drawSunburst(g, w, h) {
   }
   // Center: the folder being shown.
   g.beginPath(); g.arc(cx, cy, r0 - 2, 0, Math.PI * 2);
-  g.fillStyle = S.hover === 'center' && S.mapPath.length ? '#262a35' : '#1c1f27'; g.fill();
-  g.textAlign = 'center'; g.fillStyle = '#e7e8ec';
+  g.fillStyle = S.hover === 'center' && S.mapPath.length ? UI.chip : UI.well; g.fill();
+  g.textAlign = 'center'; g.fillStyle = UI.text;
   g.font = '600 13px "Segoe UI", system-ui, sans-serif';
   g.fillText(clipText(g, S.mapPath.length ? node.name : t('build'), r0 * 1.7), cx, cy - 9);
-  g.font = '12px "Segoe UI", system-ui, sans-serif'; g.fillStyle = '#9a9eab';
+  g.font = '12px "Segoe UI", system-ui, sans-serif'; g.fillStyle = UI.dim;
   g.fillText(A.fmtBytes(node.size), cx, cy + 9);
-  if (S.mapPath.length) { g.fillStyle = '#6c7080'; g.font = '11px "Segoe UI", system-ui, sans-serif'; g.fillText(t('clickBack'), cx, cy + 26); }
+  if (S.mapPath.length) { g.fillStyle = UI.faint; g.font = '11px "Segoe UI", system-ui, sans-serif'; g.fillText(t('clickBack'), cx, cy + 26); }
   g.textAlign = 'left';
   const geo = sunburstGeom(w, h);
   if (geo.list) {
     const total = node.size || 1;
     for (const { c, y } of sunburstList(h)) {
       const hov = !!S.hover?.trail && S.hover.trail.join('/') === c.trail.join('/');
-      if (hov) { g.fillStyle = '#20232b'; g.fillRect(geo.lx - 8, y - 11, SUN_LIST_W, 22); }
+      if (hov) { g.fillStyle = UI.panel2; g.fillRect(geo.lx - 8, y - 11, SUN_LIST_W, 22); }
       g.fillStyle = KIND_COLORS[c.node.kind] || KIND_COLORS.other; g.fillRect(geo.lx, y - 5, 10, 10);
-      g.font = '12px "Segoe UI", system-ui, sans-serif'; g.fillStyle = hov ? '#ffffff' : '#e7e8ec';
+      g.font = '12px "Segoe UI", system-ui, sans-serif'; g.fillStyle = hov ? '#ffffff' : UI.text;
       g.fillText(clipText(g, c.node.name, SUN_LIST_W - 130), geo.lx + 18, y);
-      g.textAlign = 'right'; g.fillStyle = '#9a9eab';
+      g.textAlign = 'right'; g.fillStyle = UI.dim;
       g.fillText(`${A.fmtBytes(c.node.size)} · ${A.fmtPct(c.node.size, total)}`, geo.lx + SUN_LIST_W - 16, y);
       g.textAlign = 'left';
     }
@@ -1441,7 +1444,7 @@ function renderTexts() {
   if (S.an) S.an.tree = makeTree(S.an);   // some folders have names of ours
 }
 let refreshBase = () => {};
-onBaseChange((name) => { if (name === 'lang') { renderTexts(); S.mapPath = []; renderAll(); status(t('ready')); } refreshBase(); });
+onBaseChange((name) => { if (name === 'lang') { renderTexts(); S.mapPath = []; renderAll(); status(t('ready')); } if (name === 'accent' || name === 'back') { readColors(); renderMap(); } refreshBase(); });
 
 // ---------------- start ----------------
 async function init() {

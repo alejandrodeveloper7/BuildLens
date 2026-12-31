@@ -1,6 +1,7 @@
 # Progress
 
-## State (v0.9.0, 2026-12-31)
+## State (v0.10.0, 2026-12-31)
+v0.10: background color, besides the accent, also in the treemap and the sunburst (D-033). Addressables confirmed again with the current Unity script.
 v0.9: common base (settings, English and Spanish, app color, notice of new versions, link for bugs and ideas), MIT with the
 Commons Clause, licenses of the libraries in the zip, content policy for the window, UI scenarios in headless Chromium.
 To check by hand on Windows: the tray menu in Spanish, opening the download page, a build picked up under the new content policy.

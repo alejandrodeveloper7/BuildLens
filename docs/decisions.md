@@ -179,3 +179,10 @@ columns and values stay in English.
 **D-032 · 2026-12-31 · Content policy for the window**
 The window had no limits (`csp: null`). Now it loads only its own files and can only contact `api.github.com`. Inline styles
 stay allowed, because the bars and the grid columns are drawn with them.
+
+**D-033 · 2026-12-31 · The background takes the hue of a color, never its light**
+The person chooses among six backgrounds, besides the original colors. Only their hue is used: every grey keeps its place between dark
+and light and gets a bit more light, so the hue is seen and the text stays readable. The greys are variables of `:root`, listed in
+`GREYS` (`setup.js`). A free color was rejected: a light or strong one would leave text that cannot be read.
+The treemap and the sunburst read their greys from the same variables (`UI` in `app.js`). The colors of the types do not change,
+except the grey of "Not itemized", which would be lost on a lighter bar. Exported HTML keeps the original colors.

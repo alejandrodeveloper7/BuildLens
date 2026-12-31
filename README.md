@@ -47,7 +47,7 @@ To update, right-click the icon next to the clock, choose Quit, and put the new 
 - **Export:**
   - A standalone HTML report (treemap, checks, largest assets) or a CSV.
   - A comparison of two builds as HTML or CSV.
-- **Interface:** English and Spanish, dark theme, and a color for the app of your choice.
+- **Interface:** English and Spanish, dark theme, and the background and accent colors of your choice.
 - **New versions:** a notice inside the app when there is one. It can be turned off.
 - **Private:** everything stays on your PC. The only connection asks GitHub, once a day at most, whether there is a new version. History and settings are saved in `BuildLens_data` next to the exe, or in `%APPDATA%\BuildLens` when that folder is not writable.
 
@@ -68,7 +68,7 @@ Something does not work, or you have an idea? [Open an issue](../../issues/new/c
     - `compare.js`: build comparison.
     - `buildreport.js`: reports from the Unity script, Addressables and AssetBundle manifests.
     - `export.js`: HTML and CSV.
-  - `common/`, `setup.js`, `i18n.js`: settings, languages, app color and the notice of new versions.
+  - `common/`, `setup.js`, `i18n.js`: settings, languages, colors and the notice of new versions.
   - `app.js`, `index.html`, `styles.css`: the interface and its state.
   - `unity/BuildLensReport.cs`: the optional Unity Editor script. Addressables is reached by reflection, so the script compiles in any project.
 - `src-tauri/`: the native Rust side. It handles file access, the log watcher thread, the tray, autostart and the single instance. It also holds the Windows manifest and the exe metadata.

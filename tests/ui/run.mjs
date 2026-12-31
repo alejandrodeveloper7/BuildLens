@@ -78,7 +78,8 @@ const scenarios = {
   },
   async 'settings of the app and of the common base in one window'({ p, until, shot }) {
     await p.waitForSelector('#btnUpdate:not([hidden])');
-    await p.click('#btnSettings'); await shot('settings'); await p.click('.base-color[title=teal]'); await p.locator('#baseSettings').scrollIntoViewIfNeeded(); await p.locator('.modal-body').evaluate((e) => e.scrollTo(0, 9999)); await shot('settings-end');
+    await p.click('#btnSettings'); await shot('settings'); await p.click('.base-color[title=teal]'); const plain = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await p.click('[data-kind=back] [title=plum]'); assert.notEqual(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), plain, 'the background follows its color'); await p.locator('#baseSettings').scrollIntoViewIfNeeded(); await p.locator('.modal-body').evaluate((e) => e.scrollTo(0, 9999)); await shot('settings-end');
     await p.selectOption('#setKeep', '10'); assert.match(await p.textContent('#setKeepHint'), /^Older builds/); await p.click('#setClose');
     await until(() => JSON.parse(window.fake.files['C:\\app\\BuildLens_data\\settings.json']).keepBuilds === 10);
     await p.click('#btnUpdate'); await shot('update'); assert.match(await p.textContent('.base-dialog'), /choose Quit/); await p.click('.base-main');
