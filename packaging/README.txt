@@ -11,6 +11,16 @@ exe isn't digitally signed. Click "More info" > "Run anyway".
 Requires Microsoft Edge WebView2 Runtime (already included in Windows 11). If the app doesn't
 open, install it from: https://developer.microsoft.com/microsoft-edge/webview2/
 
+To update without losing your history
+1. Right-click the icon next to the clock > Quit.
+2. Put the new BuildLens.exe in the place of the old one.
+Your history and settings are in "BuildLens_data", next to the exe: leave that folder where it is.
+
+Connections: once a day at most, BuildLens asks GitHub whether there is a new version. It sends nothing about you or
+your builds, and you can turn it off in Settings. There are no other connections.
+
+License: free to use, also at work. Selling BuildLens is not allowed. See LICENSE.txt and THIRD-PARTY-NOTICES.txt.
+
 How it works
 - BuildLens reads Unity's Editor.log (%LOCALAPPDATA%\Unity\Editor\Editor.log) and Editor-prev.log.
   Every build Unity finishes there is saved to the history, grouped by game (Unity project).

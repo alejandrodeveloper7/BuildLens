@@ -152,7 +152,7 @@ export work unchanged. Details:
   `.manifest` files needs no Unity script.
 Rejected: a separate "bundles" screen (duplicated UI), estimating per-asset sizes for classic bundles (misleading).
 
-**D-027 · 2026-12-25 · MIT license**
+**D-027 · 2026-12-25 · MIT license** (superseded by D-030)
 The repo is public and anyone may reuse the code, as long as the copyright notice stays. The holder is the GitHub
 user, not a personal name. Rejected: no license (code visible but not reusable) and copyleft licenses (GPL).
 
@@ -162,3 +162,20 @@ script no longer depends on reading the file back. Older packages without the ev
 first line carries "BuildLens script version N"; BuildLens compares it with the bundled script and offers an update.
 Rejected: auto-overwriting the installed script (it lives in the user's project, so the user decides) and a hash
 comparison (any local edit would show as outdated).
+
+**D-029 · 2026-12-31 · Common base inside the settings window of the app**
+`src/common/` is copied unchanged and has a version number. BuildLens has settings of its own, so it shows
+`base.settingsBody()` at the end of its window instead of a second one. Language and color stay in `localStorage`, inside
+`BuildLens_data/webview`, like in the other apps. Rejected: a package or a submodule (one repository should be enough to build).
+
+**D-030 · 2026-12-31 · MIT with the Commons Clause**
+Anyone can use, read and change the app, also at work, but not sell it. It is "source available", not open source. Plain MIT
+was replaced because it allows reselling the app.
+
+**D-031 · 2026-12-31 · Language of exports**
+HTML pages are read by people, so they follow the language of the app. CSV files are read by sheets and scripts, so their
+columns and values stay in English.
+
+**D-032 · 2026-12-31 · Content policy for the window**
+The window had no limits (`csp: null`). Now it loads only its own files and can only contact `api.github.com`. Inline styles
+stay allowed, because the bars and the grid columns are drawn with them.

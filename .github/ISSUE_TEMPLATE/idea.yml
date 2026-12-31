@@ -1,0 +1,14 @@
+name: An idea
+description: Something that would make BuildLens more useful
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Anyone can read this page. Please leave out private paths, keys, personal data and files of your project.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: Tell what you want to achieve. It helps more than a description of the button.
+    validations:
+      required: true

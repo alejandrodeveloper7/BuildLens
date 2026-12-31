@@ -30,7 +30,7 @@ Check here before creating anything. Keep it in sync with the code (same commit)
 | `KINDS`, `KIND_LABEL` | Asset kinds in display order (colors: CSS `--k-<kind>`). |
 | `kindOf(path)`, `classify(assets)`, `extOf`, `baseName`, `parseBuiltin`, `isProjectFile` | Classification. |
 | `unlistedBytes(build)`, `sizeByKind(build)` | Not itemized remainder; totals per kind. |
-| `buildTree(assets, groupBy, unlisted)`, `nodePath(root, names)` | Folder/kind tree for all views. |
+| `buildTree(assets, groupBy, unlisted, name)`, `nodePath(root, names)` | Folder/kind tree for all views. |
 | `filterByKinds(assets, kinds)` | Type filter (empty set = all). |
 | `flattenTree(root, expanded)`, `countFiles(node)` | Visible rows of the tree view; file count of a node. |
 | `parseTextureMeta(text)`, `effectiveTextureSettings(meta, platform)`, `metaPlatform(platform)` | TextureImporter .meta. |
@@ -73,9 +73,19 @@ Bundles (D-026): `ADDR_FORMAT`, `ADDR_VERSION`, `BUNDLE_KINDS` · `parseAddressa
 `tests/buildreport.test.mjs`). Served by the app (`fetch('unity/BuildLensReport.cs')`) for the install button.
 
 ## `src/export.js` (pure)
-`toCSV(build, an)`, `toHTML(build, an, tree, colors)`, `compareCSV(older, newer, diffs)`, `compareHTML(older, newer, diffs, sum, steps, colors)`, `signedBytes(n)`, `assetFlags(an)` (path → flag labels, also used by the UI).
+`whyText(texture, t)`, `toCSV(build, an)`, `toHTML(build, an, tree, colors, t)`, `compareCSV(older, newer, diffs)`, `compareHTML(older, newer, diffs, sum, steps, colors, t)`, `signedBytes(n)`, `assetFlags(an)` (path → flag ids, also used by the UI).
+
+## Common base and texts
+| Name | What |
+|---|---|
+| `src/common/` | The same folder in several apps, see its `README.md`: `core.js` (pure), `texts.js`, `base.js` (`createBase`), `dialog.js` (`wireBase`), `common.css` |
+| `src/setup.js` | `REPO`, `base`, `t(key, ...args)`, `onBaseChange(fn)` |
+| `src/i18n.js` | `TEXTS`. One table with [English, Spanish] per key. Families: `kind.*`, `flag.*`, `why.*`, `col.*`, `result.*`, `node.*`, `empty.*`, `rows.*`, `html.*` (exported pages). It replaces `base.keep` / `base.keepData`, because the app stays in the tray |
+| `scripts/notices.mjs` | Writes `THIRD-PARTY-NOTICES.txt` for the zip. CI runs it |
+| `.github/ISSUE_TEMPLATE/` | Forms for bugs and ideas |
 
 ## `src/app.js` (UI) – main pieces
+Texts: `renderTexts` (everything that shows a text), `kindName`, `flagText`, `nodeName`, `gameName`, `resultText`, `colText`, `fileName`.
 `S` state · storage (`readJSON`, `writeJSON`, `loadBuild`, `addBuilds`, `saveSettings`) · log (`importFile`,
 `pollLog`, `onNewBuilds`, `setWatch`) · analysis (`selectBuild`, `analyze`, `makeTree`, `defaultExpanded`, `rebuildTree`, `toggleKind`, `projectRoot`,
 `scanProject`, `resolveBase`) · bundles (`isBundles`, `sameKind`, `assetTitle`, `openBundlesDialog`, `#openModal`) · Unity script (`scanReports`, `scriptState` (incl. `outdated`), `renderScript`, `installScript`, `bundledScript`, `REPORT_WAIT_MS`, `SCRIPT_REL`) · storage also `dropBuilds(ids)` (index + files, used by delete and prune), `pruneHistory()` · `openExport`, `keepHint` · compare (`renderBaseSelect`, `renderCompare`, `setOnlyChanged`, `cmpLabels`, `shortDate`, `deltaHTML`, `signed`, `colsFor`, `sortKey`, `COLS.assetsCmp`, `COLS.stepsCmp`) · render (`renderAll`, `renderSelectors`, `renderSide`, `renderMap` → `renderTreeView` /
@@ -99,16 +109,19 @@ tree view (`.tree-view`, `.tv-head` with `.rs` resize handles, `.tv-row`, `.tv-t
 | `project_stats(root, paths)`, `read_texts(root, paths)`, `read_heads(root, paths, sizes)`, `hash_files(root, paths)` | Batch project file access (heads: raw `[len u32][bytes]…`). |
 | `watch_file(path)` | File the watcher thread polls; emits event `log-changed`. |
 | `set_close_to_tray(enabled)`, `set_tray_tooltip(text)`, `quit_app()` | Tray behaviour. |
+| `set_tray_texts(open, quit, tooltip)` | Language of the tray menu (`TrayItems`). |
+| `open_url(url)` | Only pages of this repository, in the browser. |
 | `set_autostart(enabled)`, `get_autostart()` | HKCU Run key (D-008). |
 Internal: `open_shared`, `stat_of`, `resolve_data_dir`, `single_instance`, `start_watcher`, `show_main`, `reg`.
 
 ## Repository assets
 `docs/hero.gif`: README banner (1320×400 animation). Rendered from an HTML page outside the repo (project files, `BuildLens/hero-source`); retake it
 if the treemap look or colours change.
-`LICENSE`: MIT.
-`docs/screenshot.png`: README hero image (Tree view comparing two builds). Retake it after big UI changes.
+`LICENSE`: MIT with the Commons Clause.
+`docs/screenshot.png`: image of the README (Tree view comparing two builds). `IMAGE=docs/screenshot.png node tests/ui/run.mjs` remakes it.
 
 ## Tests
+`tests/common.test.mjs` (common base, the same file in several apps), `tests/i18n.test.mjs`, `tests/ui/run.mjs` (scenarios with a fake Tauri).
 `tests/report.test.mjs` (parser), `tests/assets.test.mjs` (analysis, treemap, history, export), `tests/bundles.test.mjs` (Addressables + AssetBundles, synthetic fixtures `addressables-android.json`, `assetbundles/*.manifest`), `tests/buildreport.test.mjs` (Unity script reports, fixture `tests/fixtures/report-windows.json`, synthetic), `tests/compare.test.mjs` (build comparison on the Windows fixture and a modified copy).
 Fixtures: `tests/fixtures/windows-6000.0.log` (Windows build, 3661 assets), `tests/fixtures/android-two-editors.log`
 (two Editors, 2 failed + 1 successful Android build).

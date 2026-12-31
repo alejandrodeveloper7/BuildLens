@@ -5,31 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BuildLens</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="common/common.css">
 </head>
 <body>
 <header class="toolbar">
   <div class="brand"><span class="logo"><i></i><i></i><i></i></span>BuildLens</div>
   <div class="tb-group">
-    <label class="sel-label" for="selProject">Game</label>
-    <select id="selProject" title="Game (Unity project)"></select>
-    <label class="sel-label" for="selBuild">Build</label>
-    <select id="selBuild" class="wide" title="Builds of this game, newest first"></select>
-    <button id="btnDelBuild" class="icon" title="Remove builds from the history" disabled><i class="ic ic-trash"></i></button>
+    <label class="sel-label" for="selProject" data-t="game">Game</label>
+    <select id="selProject" data-t-title="gameTip"></select>
+    <label class="sel-label" for="selBuild" data-t="build">Build</label>
+    <select id="selBuild" class="wide" data-t-title="buildsTip"></select>
+    <button id="btnDelBuild" class="icon" data-t-title="delTip" disabled><i class="ic ic-trash"></i></button>
     <label class="sel-label" for="selBase">vs</label>
-    <select id="selBase" title="Compare this build with another build of the same game"></select>
+    <select id="selBase"></select>
   </div>
   <div class="tb-sep"></div>
-  <button id="btnOpenLog" title="Open an Editor.log or an AssetBundles folder (Ctrl+O opens a log)"><i class="ic ic-open"></i>Open</button>
+  <button id="btnOpenLog" data-t-title="openTip"><i class="ic ic-open"></i><span data-t="open">Open</span></button>
   <div class="spacer"></div>
-  <span class="watch" id="watch" title=""><i class="dot"></i><span id="watchText">Starting…</span></span>
-  <button id="btnProject" title="Project folder of this game, used for texture and duplicate checks"><i class="ic ic-folder"></i>Project folder</button>
-  <button id="btnExport" class="primary" disabled title="Export this build (Ctrl+E)"><i class="ic ic-export"></i>Export</button>
-  <button id="btnSettings" class="icon" title="Settings"><i class="ic ic-gear"></i></button>
+  <span class="watch" id="watch" title=""><i class="dot"></i><span id="watchText" data-t="watch.start">Starting…</span></span>
+  <button id="btnProject" data-t-title="projectFolderTip"><i class="ic ic-folder"></i><span data-t="projectFolder">Project folder</span></button>
+  <button id="btnExport" class="primary" disabled data-t-title="exportTip"><i class="ic ic-export"></i><span data-t="export">Export</span></button>
+  <button id="btnSettings" class="icon" data-t-title="base.settings"><i class="ic ic-gear"></i></button>
+  <button id="btnUpdate" class="primary" hidden></button>
 </header>
 
 <main class="layout" id="layout">
   <aside class="panel side" id="side">
-    <div class="empty-side" id="sideEmpty">No build selected.</div>
+    <div class="empty-side" id="sideEmpty" data-t="noBuildSelected">No build selected.</div>
     <div id="sideBody" hidden>
       <div class="sum-head">
         <div class="sum-size" id="sumSize">–</div>
@@ -38,31 +40,31 @@
         <div class="sum-script" id="sumScript"></div>
       </div>
       <section class="card cmp" id="cmpCard" hidden>
-        <div class="card-head"><span>Compared with</span></div>
+        <div class="card-head"><span id="cmpTitle" data-t="comparedWith">Compared with</span></div>
         <div class="cmp-with" id="cmpWith"></div>
         <div class="cmp-total" id="cmpTotal"></div>
         <div class="cmp-span" id="cmpSpan"></div>
         <div class="cmp-time" id="cmpTime"></div>
         <div class="hint" id="cmpCounts"></div>
-        <div class="hint warn-t" id="cmpSrc" hidden>One build has exact sizes (Unity script), the other sizes from Editor.log, so some files differ only by source.</div>
-        <div class="bars kinds" id="cmpKinds" title="Click a type to show only its changes · Ctrl+click to pick several"></div>
+        <div class="hint warn-t" id="cmpSrc" data-t="cmp.mixed" hidden>One build has exact sizes (Unity script), the other sizes from Editor.log, so some files differ only by source.</div>
+        <div class="bars kinds" id="cmpKinds" data-t-title="cmp.kindTip"></div>
       </section>
       <section class="card">
-        <div class="card-head"><span>By type</span><span class="hint" id="userShare"></span><button class="link" id="kindClear" hidden>Show all</button></div>
-        <div class="bars kinds" id="kindBars" title="Click a type to show only that type · Ctrl+click to pick several"></div>
+        <div class="card-head"><span data-t="byType">By type</span><span class="hint" id="userShare"></span><button class="link" id="kindClear" data-t="showAll" hidden>Show all</button></div>
+        <div class="bars kinds" id="kindBars" data-t-title="kindTip"></div>
       </section>
       <section class="card">
-        <div class="card-head"><span>Checks</span><span class="hint" id="scanState"></span></div>
-        <button class="check" id="chkTextures" data-tab="textures"><span class="ck-ic warn"></span><span class="ck-txt"><b id="chkTexN">–</b><small id="chkTexS">Heavy textures</small></span></button>
-        <button class="check" id="chkDups" data-tab="duplicates"><span class="ck-ic dup"></span><span class="ck-txt"><b id="chkDupN">–</b><small id="chkDupS">Duplicates</small></span></button>
-        <button class="check" id="chkErrors" data-tab="errors" hidden><span class="ck-ic err"></span><span class="ck-txt"><b id="chkErrN">–</b><small>Errors in the log</small></span></button>
+        <div class="card-head"><span data-t="checks">Checks</span><span class="hint" id="scanState"></span></div>
+        <button class="check" id="chkTextures" data-tab="textures"><span class="ck-ic warn"></span><span class="ck-txt"><b id="chkTexN">–</b><small id="chkTexS" data-t="heavyTextures">Heavy textures</small></span></button>
+        <button class="check" id="chkDups" data-tab="duplicates"><span class="ck-ic dup"></span><span class="ck-txt"><b id="chkDupN">–</b><small id="chkDupS" data-t="duplicates">Duplicates</small></span></button>
+        <button class="check" id="chkErrors" data-tab="errors" hidden><span class="ck-ic err"></span><span class="ck-txt"><b id="chkErrN">–</b><small data-t="errorsInLog">Errors in the log</small></span></button>
       </section>
       <section class="card">
-        <div class="card-head"><span>Build time</span><span class="hint" id="stepsTotal"></span></div>
+        <div class="card-head"><span data-t="buildTime">Build time</span><span class="hint" id="stepsTotal"></span></div>
         <div class="bars steps" id="stepBars"></div>
       </section>
       <section class="card proj">
-        <div class="card-head"><span>Project</span></div>
+        <div class="card-head"><span data-t="project">Project</span></div>
         <div class="proj-path" id="projPath"></div>
       </section>
     </div>
@@ -71,42 +73,42 @@
   <section class="center">
     <div class="map-wrap">
       <div class="map-head">
-        <div class="seg" id="viewSeg" title="View">
-          <button data-v="tree">Tree</button><button data-v="sunburst">Sunburst</button><button data-v="treemap">Treemap</button>
+        <div class="seg" id="viewSeg" data-t-title="view">
+          <button data-v="tree" data-t="view.tree">Tree</button><button data-v="sunburst" data-t="view.sunburst">Sunburst</button><button data-v="treemap" data-t="view.treemap">Treemap</button>
         </div>
         <div class="crumbs" id="crumbs"></div>
         <div class="cmp-tools" id="cmpTools" hidden>
-          <div class="seg" id="cmpSort" title="Sort the tree"><button data-s="size">By size</button><button data-s="change">By change</button></div>
-          <label class="only"><input type="checkbox" id="onlyChanged"> Only changes</label>
+          <div class="seg" id="cmpSort" data-t-title="sortTree"><button data-s="size" data-t="bySize">By size</button><button data-s="change" data-t="byChange">By change</button></div>
+          <label class="only"><input type="checkbox" id="onlyChanged"> <span data-t="onlyChanges">Only changes</span></label>
         </div>
         <div class="spacer"></div>
         <div class="legend" id="legend"></div>
-        <label class="only" title="Engine, scripts and native libraries that Unity counts in the build size but does not list per file"><input type="checkbox" id="showUnlisted"> Not itemized</label>
-        <div class="seg" id="groupSeg" title="Treemap grouping">
-          <button data-g="folder" class="on">Folders</button><button data-g="kind">Types</button>
+        <label class="only" data-t-title="unlistedTip"><input type="checkbox" id="showUnlisted"> <span data-t="kind.unlisted">Not itemized</span></label>
+        <div class="seg" id="groupSeg" data-t-title="grouping">
+          <button data-g="folder" class="on" data-t="folders">Folders</button><button data-g="kind" data-t="types">Types</button>
         </div>
       </div>
       <div class="map" id="map">
         <canvas id="mapCanvas"></canvas>
         <div class="tree-view" id="treeView" tabindex="0" hidden>
-          <div class="tv-head" id="tvHead"><span>Name<i class="rs" data-c="0"></i></span><span>Share of folder<i class="rs" data-c="1"></i></span><span class="n">Size<i class="rs" data-c="2"></i></span><span class="n">Files<i class="rs" data-c="3"></i></span><span class="n">Of build<i class="rs" data-c="4"></i></span></div>
+          <div class="tv-head" id="tvHead"></div>
           <div class="tv-body" id="tvBody"><div class="tsize" id="tvSize"></div><div class="trows" id="tvRows"></div></div>
         </div>
         <div class="map-empty" id="mapEmpty" hidden></div>
         <div class="tip" id="tip" hidden></div>
       </div>
     </div>
-    <div class="splitter" id="splitter" title="Drag to resize"></div>
+    <div class="splitter" id="splitter" data-t-title="resize"></div>
     <div class="table-wrap" id="tableWrap">
       <div class="tabs">
-        <button data-tab="assets" class="on">Assets <span class="count" id="cntAssets">0</span></button>
-        <button data-tab="textures">Heavy textures <span class="count" id="cntTextures">0</span></button>
-        <button data-tab="duplicates">Duplicates <span class="count" id="cntDuplicates">0</span></button>
-        <button data-tab="steps">Build steps</button>
-        <button data-tab="errors">Errors <span class="count" id="cntErrors">0</span></button>
+        <button data-tab="assets" class="on"><span data-t="tab.assets">Assets</span> <span class="count" id="cntAssets">0</span></button>
+        <button data-tab="textures"><span data-t="heavyTextures">Heavy textures</span> <span class="count" id="cntTextures">0</span></button>
+        <button data-tab="duplicates"><span data-t="duplicates">Duplicates</span> <span class="count" id="cntDuplicates">0</span></button>
+        <button data-tab="steps" data-t="tab.steps">Build steps</button>
+        <button data-tab="errors"><span data-t="tab.errors">Errors</span> <span class="count" id="cntErrors">0</span></button>
         <div class="spacer"></div>
-        <label class="only" id="onlyWrap"><input type="checkbox" id="onlyFlagged" checked> Only flagged</label>
-        <input id="filter" placeholder="Filter by path…  (Ctrl+F)" spellcheck="false">
+        <label class="only" id="onlyWrap"><input type="checkbox" id="onlyFlagged" checked> <span data-t="onlyFlagged">Only flagged</span></label>
+        <input id="filter" data-t-placeholder="filterHint" spellcheck="false">
       </div>
       <div class="thead" id="thead"></div>
       <div class="tbody" id="tbody"><div class="tsize" id="tsize"></div><div class="trows" id="trows"></div></div>
@@ -114,69 +116,72 @@
   </section>
 </main>
 
-<footer class="status"><span id="status">Ready.</span><span id="status2"></span></footer>
+<footer class="status"><span id="status" data-t="ready">Ready.</span><span id="status2"></span></footer>
 
-<div class="drop-overlay" id="dropOverlay"><div>Drop an Editor.log to read its builds</div></div>
+<div class="drop-overlay" id="dropOverlay"><div data-t="dropHere">Drop an Editor.log to read its builds</div></div>
 
 <!-- settings -->
 <div class="modal-back" id="settingsModal" hidden>
-  <div class="modal">
-    <h3>Settings</h3>
-    <div class="field check"><label><input type="checkbox" id="setTray"> Keep running in the tray when the window is closed</label>
-      <div class="hint">BuildLens keeps watching Editor.log, so builds made while the window is closed are not lost.</div></div>
-    <div class="field check"><label><input type="checkbox" id="setAutostart"> Start with Windows (in the tray)</label></div>
-    <div class="field"><label for="setKeep">History per game</label>
-      <select id="setKeep"><option value="0">Keep every build</option><option value="5">Keep the last 5 builds</option><option value="10">Keep the last 10 builds</option><option value="20">Keep the last 20 builds</option><option value="50">Keep the last 50 builds</option><option value="100">Keep the last 100 builds</option></select>
+  <div class="modal tall">
+    <h3 data-t="base.settings">Settings</h3>
+    <div class="modal-body">
+    <div class="field check"><label><input type="checkbox" id="setTray"> <span data-t="setTray"></span></label>
+      <div class="hint" data-t="setTrayHint"></div></div>
+    <div class="field check"><label><input type="checkbox" id="setAutostart"> <span data-t="setAutostart"></span></label></div>
+    <div class="field"><label for="setKeep" data-t="setKeep"></label>
+      <select id="setKeep"><option value="0"></option><option value="5"></option><option value="10"></option><option value="20"></option><option value="50"></option><option value="100"></option></select>
       <div class="hint" id="setKeepHint"></div></div>
     <div class="field"><label>Editor.log</label><div class="mono" id="setLog"></div></div>
-    <div class="field"><label>Unity script reports</label><div class="mono" id="setReports"></div>
-      <div class="hint">The optional BuildLens script in your project saves Unity's BuildReport here after each build, for exact sizes.</div></div>
-    <div class="field"><label>History is saved in</label><div class="mono" id="setData"></div></div>
-    <div class="modal-foot"><button id="btnQuit" class="danger-ghost">Quit BuildLens</button><div class="spacer"></div><button class="primary" id="setClose">Close</button></div>
+    <div class="field"><label data-t="setReports"></label><div class="mono" id="setReports"></div>
+      <div class="hint" data-t="setReportsHint"></div></div>
+    <div class="field"><label data-t="setData"></label><div class="mono" id="setData"></div></div>
+    <div id="baseSettings"></div>
+    </div>
+    <div class="modal-foot"><button id="btnQuit" class="danger-ghost" data-t="quit"></button><div class="spacer"></div><button class="primary" id="setClose" data-t="close"></button></div>
   </div>
 </div>
 
 <!-- delete builds -->
 <div class="modal-back" id="deleteModal" hidden>
   <div class="modal">
-    <h3>Remove from the history</h3>
-    <p class="hint" style="margin:0 0 12px">Removed builds are not imported again, even if they are still in Editor.log.</p>
+    <h3 data-t="delTip"></h3>
+    <p class="hint" style="margin:0 0 12px" data-t="delHint"></p>
     <div class="ex-opts">
-      <button class="ex-opt" id="delOne"><b>This build</b><span id="delOneTxt"></span></button>
-      <button class="ex-opt" id="delFailed"><b id="delFailedTitle">All failed builds</b><span id="delFailedTxt"></span></button>
+      <button class="ex-opt" id="delOne"><b data-t="delOne"></b><span id="delOneTxt"></span></button>
+      <button class="ex-opt" id="delFailed"><b id="delFailedTitle"></b><span id="delFailedTxt"></span></button>
     </div>
-    <div class="modal-foot"><div class="spacer"></div><button id="delCancel">Cancel</button></div>
+    <div class="modal-foot"><div class="spacer"></div><button id="delCancel" data-t="cancel"></button></div>
   </div>
 </div>
 
 <!-- open -->
 <div class="modal-back" id="openModal" hidden>
   <div class="modal">
-    <h3>Open</h3>
+    <h3 data-t="open"></h3>
     <div class="ex-opts">
-      <button class="ex-opt" id="openLog"><b>Editor.log</b><span>Read the player builds in a Unity log file (Ctrl+O).</span></button>
-      <button class="ex-opt" id="openBundles"><b>AssetBundles folder</b><span>A folder built with BuildPipeline.BuildAssetBundles: every bundle with its size and assets. Addressables builds come in on their own through the Unity script.</span></button>
+      <button class="ex-opt" id="openLog"><b>Editor.log</b><span data-t="openLog"></span></button>
+      <button class="ex-opt" id="openBundles"><b data-t="bundlesFolder"></b><span data-t="openBundles"></span></button>
     </div>
-    <div class="modal-foot"><div class="spacer"></div><button id="openCancel">Cancel</button></div>
+    <div class="modal-foot"><div class="spacer"></div><button id="openCancel" data-t="cancel"></button></div>
   </div>
 </div>
 
 <!-- export -->
 <div class="modal-back" id="exportModal" hidden>
   <div class="modal">
-    <h3>Export this build</h3>
+    <h3 data-t="export"></h3>
     <div class="ex-opts">
-      <button class="ex-opt" id="exHtml"><b>HTML report</b><span>Treemap, checks and the largest assets in one page you can share.</span></button>
-      <button class="ex-opt" id="exCsv"><b>CSV</b><span>Every asset with size, type and flags, for Excel or Sheets.</span></button>
+      <button class="ex-opt" id="exHtml"><b data-t="exHtml"></b><span data-t="exHtmlText"></span></button>
+      <button class="ex-opt" id="exCsv"><b>CSV</b><span data-t="exCsvText"></span></button>
     </div>
     <div id="exCmp" hidden>
-      <h4 class="ex-sub">Comparison <span class="hint" id="exCmpTxt"></span></h4>
+      <h4 class="ex-sub"><span data-t="comparison"></span> <span class="hint" id="exCmpTxt"></span></h4>
       <div class="ex-opts">
-        <button class="ex-opt" id="exCmpHtml"><b>Comparison HTML</b><span>Total change, changes by type, every changed file and build step times.</span></button>
-        <button class="ex-opt" id="exCmpCsv"><b>Comparison CSV</b><span>Every file with its size in both builds and the change.</span></button>
+        <button class="ex-opt" id="exCmpHtml"><b data-t="exCmpHtml"></b><span data-t="exCmpHtmlText"></span></button>
+        <button class="ex-opt" id="exCmpCsv"><b data-t="exCmpCsv"></b><span data-t="exCmpCsvText"></span></button>
       </div>
     </div>
-    <div class="modal-foot"><div class="spacer"></div><button id="exCancel">Cancel</button></div>
+    <div class="modal-foot"><div class="spacer"></div><button id="exCancel" data-t="cancel"></button></div>
   </div>
 </div>
 
