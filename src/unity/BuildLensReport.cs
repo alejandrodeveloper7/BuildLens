@@ -1,4 +1,4 @@
-// BuildLens report exporter (player report format 1, Addressables format 1).
+// BuildLens report exporter (player report format 1, Addressables format 1). BuildLens script version 2.
 //
 // Put this file in any Editor folder of your Unity project (BuildLens can install it for you).
 // - After every Player build it saves Unity's own BuildReport as a small JSON file in
@@ -169,6 +169,9 @@ namespace BuildLens
         const string Asm = ", Unity.Addressables.Editor";
         static bool pending;
         static long startedAt;
+        static object lastLayout;      // handed over by Addressables when it finishes the layout (no file read needed)
+        static string lastLayoutPath;
+        static DateTime lastLayoutAt;
 
         static BuildLensAddressables()
         {
@@ -183,6 +186,7 @@ namespace BuildLens
                     foreach (var d in current.GetInvocationList()) if (d.Method == handler.Method) return;   // already hooked
                 field.SetValue(null, Delegate.Combine(current, handler));
                 EnableLayout();
+                HookLayoutCompleted();
             }
             catch (Exception e) { Debug.LogWarning("[BuildLens] Addressables hook failed: " + e.Message); }
         }
@@ -195,6 +199,27 @@ namespace BuildLens
             if (prop == null || !prop.CanWrite || (bool)prop.GetValue(null, null)) return;
             prop.SetValue(null, true, null);
             Debug.Log("[BuildLens] Turned on Addressables \"Debug Build Layout\" so BuildLens can show your bundles.");
+        }
+
+        /// Addressables 2.x+ raises an internal event with the finished layout. Using it avoids reading the
+        /// layout file, which can be empty or locked when read back (seen with Addressables 5.0).
+        static void HookLayoutCompleted()
+        {
+            try
+            {
+                var task = Type.GetType("UnityEditor.AddressableAssets.Build.BuildPipelineTasks.BuildLayoutGenerationTask" + Asm);
+                var ev = task == null ? null : task.GetEvent("LayoutCompleted", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+                var add = ev == null ? null : ev.GetAddMethod(true);
+                if (add == null) return;   // older Addressables: the layout file is read instead
+                var handler = Delegate.CreateDelegate(ev.EventHandlerType, typeof(BuildLensAddressables).GetMethod("OnLayout", BindingFlags.NonPublic | BindingFlags.Static));
+                add.Invoke(null, new object[] { handler });
+            }
+            catch (Exception e) { Debug.LogWarning("[BuildLens] Could not listen for Addressables layouts: " + e.Message); }
+        }
+
+        static void OnLayout(string path, object layout)
+        {
+            lastLayout = layout; lastLayoutPath = path; lastLayoutAt = DateTime.UtcNow;
         }
 
         static void OnBuilt(object result)
@@ -213,12 +238,23 @@ namespace BuildLens
             pending = false;
             try
             {
-                var path = LatestLayoutFile();
-                if (path == null) { Debug.LogWarning("[BuildLens] No Addressables build layout found. Is \"Debug Build Layout\" on?"); return; }
-                var layoutType = Type.GetType("UnityEditor.AddressableAssets.Build.Layout.BuildLayout" + Asm);
-                var layout = layoutType == null ? null : OpenLayout(layoutType, path);
-                if (layout == null) { Debug.LogWarning("[BuildLens] Could not read the Addressables build layout."); return; }
-                Write(Collect(layout));
+                Data d = null;
+                string source = null;
+                if (lastLayout != null && (DateTime.UtcNow - lastLayoutAt).TotalMinutes < 10)
+                {
+                    d = Collect(lastLayout); source = lastLayoutPath;
+                    lastLayout = null;
+                }
+                if (d == null || d.groups.Length == 0)
+                {
+                    var path = LatestLayoutFile();
+                    var layoutType = Type.GetType("UnityEditor.AddressableAssets.Build.Layout.BuildLayout" + Asm);
+                    var layout = path == null || layoutType == null ? null : OpenLayout(layoutType, path);
+                    if (layout != null) { var fromFile = Collect(layout); if (d == null || fromFile.groups.Length > 0) { d = fromFile; source = path; } }
+                }
+                if (d == null) { Debug.LogWarning("[BuildLens] No Addressables build layout found. Is \"Debug Build Layout\" on?"); return; }
+                if (d.groups.Length == 0) { Debug.LogWarning("[BuildLens] The Addressables build layout has no groups, nothing to save. Layout: " + source); return; }
+                Write(d);
             }
             catch (Exception e) { Debug.LogWarning("[BuildLens] Could not save the Addressables layout: " + e.Message); }
         }
@@ -240,6 +276,9 @@ namespace BuildLens
             if (open == null) return null;
             var ps = open.GetParameters();
             var args = new object[ps.Length];
+            // Read a copy: the Addressables Report window may still hold the file open.
+            var copy = Path.Combine(Path.GetTempPath(), "buildlens-layout.json");
+            try { File.Copy(path, copy, true); path = copy; } catch (Exception) { }
             args[0] = path;
             for (int i = 1; i < ps.Length; i++)
                 args[i] = ps[i].ParameterType == typeof(bool) ? (object)true : ps[i].HasDefaultValue ? ps[i].DefaultValue : null;
@@ -323,7 +362,9 @@ namespace BuildLens
             File.WriteAllText(tmp, JsonUtility.ToJson(d));
             if (File.Exists(path)) File.Delete(path);
             File.Move(tmp, path);
-            Debug.Log("[BuildLens] Addressables layout saved for BuildLens: " + path);
+            var bundles = d.groups.Sum(g => g.bundles.Length);
+            var assets = d.groups.Sum(g => g.bundles.Sum(b => b.assets.Length));
+            Debug.Log("[BuildLens] Addressables layout saved for BuildLens (" + d.groups.Length + " groups, " + bundles + " bundles, " + assets + " assets): " + path);
         }
 
         [Serializable] public class Data

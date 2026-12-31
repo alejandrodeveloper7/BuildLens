@@ -62,3 +62,8 @@ test('an AssetBundles folder becomes a build with one entry per bundle', () => {
   assert.equal(b2.assets[0].contains.length, 4);
   assert.equal(b2.id, BR.assetBundlesToBuild({ folder: 'C:/x/AssetBundles', projectPath: 'C:/x', time: 5, bundles }, A.kindOf).id);
 });
+
+test('bundleLabel drops the Addressables hash', () => {
+  assert.equal(BR.bundleLabel('levels_assets_all_48a3099984341a058cc7d41025fbfa68.bundle'), 'levels_assets_all.bundle');
+  assert.equal(BR.bundleLabel('defaultlocalgroup_assets_all_3f2a.bundle'), 'defaultlocalgroup_assets_all_3f2a.bundle');
+});

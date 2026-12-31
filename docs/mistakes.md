@@ -44,3 +44,10 @@ Check the raw text for the BOM.
 Build paths like `Packages/com.unity.render-pipelines.universal/…` live in `Library/PackageCache/<name>@<version>/…`
 unless the package is embedded. The scan looked for them under the project root, so the 1,950 URP files of the
 Windows log showed up as "no longer exist". Resolve with `packageResolver` (lists both folders first).
+
+**M-012 · Addressables 5.0: reading the layout file back gave no groups**
+The first real test saved `addr-*.json` with 0 groups and 0 duration, although Unity's own report showed 3 bundles.
+The file is read with `BuildLayout.Open` + `ReadFull` right after the build; with 5.0 that came back empty (likely the
+Addressables Report window holding the file, or the read failing silently). Fix: take the in-memory layout from the
+internal `LayoutCompleted` event, read a temp copy as fallback, and never save an empty layout. Bump
+"BuildLens script version" whenever the Unity script changes, so BuildLens offers the update.

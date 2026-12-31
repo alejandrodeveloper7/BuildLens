@@ -193,15 +193,24 @@ async function scanReports() {
   } catch (e) { console.warn('reports', e); } finally { S.reportsBusy = false; }
 }
 
-/** Unity script state for the current game: 'report' (this build has one), 'installed', 'missing' or 'noproject'. */
+/** Unity script state for the current game: 'outdated', 'report' (this build has one), 'installed', 'missing', 'noproject' or 'none'. */
 async function scriptState() {
   const b = S.build;
   if (!b) return 'noproject';
+  const root = await projectRoot(b);
+  const installed = root ? await inv('read_text', { path: pj(root, ...SCRIPT_REL) }).catch(() => null) : null;
+  if (installed != null && BR.scriptVersion(installed) < BR.scriptVersion(await bundledScript())) return 'outdated';
   if (isBundles(b)) return 'none';
   if (b.report) return 'report';
-  const root = await projectRoot(b);
   if (!root) return 'noproject';
-  return (await inv('file_stat', { path: pj(root, ...SCRIPT_REL) })) ? 'installed' : 'missing';
+  return installed != null ? 'installed' : 'missing';
+}
+
+let scriptText = null;
+/** The Unity script shipped with this BuildLens version. */
+async function bundledScript() {
+  if (scriptText == null) scriptText = await (await fetch('unity/BuildLensReport.cs')).text();
+  return scriptText;
 }
 
 async function renderScript() {
@@ -215,6 +224,8 @@ async function renderScript() {
       ? '<span class="hint">Unity script installed: the next build will have exact sizes.</span>'
       : st === 'missing'
         ? '<button class="link" id="btnScript">Get exact sizes: install the Unity script</button>'
+        : st === 'outdated'
+          ? '<button class="link" id="btnScript">A newer Unity script is available: update it</button>'
         : '<span class="hint">Exact sizes: pick the project folder, then install the Unity script.</span>';
   const btn = $('btnScript');
   if (btn) btn.onclick = installScript;
@@ -225,8 +236,7 @@ async function installScript() {
   const root = S.build && (await projectRoot(S.build));
   if (!root) { toast('Pick the project folder first.', true); return; }
   try {
-    const text = await (await fetch('unity/BuildLensReport.cs')).text();
-    await inv('write_text', { path: pj(root, ...SCRIPT_REL), text });
+    await inv('write_text', { path: pj(root, ...SCRIPT_REL), text: await bundledScript() });
     toast('Unity script installed. Unity compiles it when you go back to the Editor; your next build will have exact sizes.');
   } catch (e) { toast(`Couldn't install the script: ${e}`, true); }
   renderScript();
@@ -526,7 +536,7 @@ function renderSide() {
       <span class="lab"><i class="sw" style="background:${KIND_COLORS[k]}"></i>${esc(label)}</span>
       <span class="val">${A.fmtBytes(kinds[k])} · ${A.fmtPct(kinds[k], total)}</span>
       <span class="track"><span class="fill" style="width:${(100 * kinds[k]) / max}%;background:${KIND_COLORS[k]}"></span></span>
-    </div>`).join('') || '<span class="hint">No size report (the build did not finish).</span>';
+    </div>`).join('') || `<span class="hint">${isBundles(S.build) ? 'No bundles in this build.' : 'No size report (the build did not finish).'}</span>`;
 
   // checks
   const flagged = an.textures.filter((t) => t.flagged);
@@ -603,7 +613,9 @@ function renderMap() {
   }
   if (!S.an.assets.length) {
     empty.hidden = false;
-    empty.innerHTML = S.build.result === 'Success'
+    empty.innerHTML = isBundles(S.build)
+      ? `<h2>No bundles in this build</h2><p>The saved layout lists no groups. If the Unity script asks for an update, update it and build the content again.</p>`
+      : S.build.result === 'Success'
       ? `<h2>No size report</h2><p>Unity did not write a Build Report for this build.</p>`
       : `<h2>This build failed</h2><p>Unity only writes the size report for builds that finish. See the Errors tab for what went wrong.</p>`;
     return;

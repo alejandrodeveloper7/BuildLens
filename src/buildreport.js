@@ -121,6 +121,11 @@ function bundleInfo(group, b) {
   return { group, name: b.name, fileSize: b.fileSize || 0, compression: b.compression || '', dependencies: b.dependencies || [], assets: b.assets.length };
 }
 
+/** Bundle name without the 32-character hash Addressables appends, so paths stay short and match across builds. */
+export function bundleLabel(name) {
+  return String(name).replace(/_[0-9a-f]{32}(?=\.bundle$)/, '');
+}
+
 /** A build of kind 'addressables': one asset entry per asset per bundle (implicit ones flagged). */
 export function addressablesToBuild(r) {
   const assets = [], bundles = [];
@@ -128,7 +133,7 @@ export function addressablesToBuild(r) {
     for (const b of g.bundles) {
       bundles.push(bundleInfo(g.name, b));
       for (const a of b.assets) {
-        assets.push({ size: a.size || 0, path: `${g.name}/${b.name}/${a.path.replace(/^Assets\//, '')}`, src: a.path, bundle: b.name, implicit: !!a.implicitAsset, address: a.address || '' });
+        assets.push({ size: a.size || 0, path: `${g.name}/${bundleLabel(b.name)}/${a.path.replace(/^Assets\//, '')}`, src: a.path, bundle: b.name, implicit: !!a.implicitAsset, address: a.address || '' });
       }
     }
   }
@@ -191,4 +196,10 @@ export function assetBundlesToBuild(f, kindOf) {
     bundles: f.bundles.map((b) => ({ group: '', name: b.name, fileSize: b.size, compression: '', dependencies: b.manifest.dependencies, assets: b.manifest.assets.length })),
     outputSize: total,
   };
+}
+
+/** Version of a BuildLens Unity script from its first lines ("BuildLens script version N"); 1 when it has none. */
+export function scriptVersion(text) {
+  const m = /BuildLens script version (\d+)/.exec(String(text || '').slice(0, 400));
+  return m ? +m[1] : 1;
 }

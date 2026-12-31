@@ -155,3 +155,10 @@ Rejected: a separate "bundles" screen (duplicated UI), estimating per-asset size
 **D-027 · 2026-12-25 · MIT license**
 The repo is public and anyone may reuse the code, as long as the copyright notice stays. The holder is the GitHub
 user, not a personal name. Rejected: no license (code visible but not reusable) and copyleft licenses (GPL).
+
+**D-028 · 2026-12-31 · Addressables layout from the in-memory event, script version line**
+`BuildLayoutGenerationTask.LayoutCompleted` (internal, reached by reflection) hands over the finished layout, so the
+script no longer depends on reading the file back. Older packages without the event keep the file path. The script's
+first line carries "BuildLens script version N"; BuildLens compares it with the bundled script and offers an update.
+Rejected: auto-overwriting the installed script (it lives in the user's project, so the user decides) and a hash
+comparison (any local edit would show as outdated).
